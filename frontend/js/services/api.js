@@ -1,0 +1,71 @@
+import { getAppConfig } from "../config/firebase-config.js";
+import { getIdToken } from "./auth.js";
+
+async function request(path, options = {}, retryOn401 = true) {
+  const config = await getAppConfig();
+  const baseUrl = config.API_BASE_URL.replace(/\/$/, "");
+  const token = await getIdToken(false);
+
+  const headers = new Headers(options.headers || {});
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  let response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error("Unable to reach the SmartLearn AI backend server. Ensure FastAPI is running.");
+  }
+
+  if (response.status === 401 && retryOn401) {
+    const freshToken = await getIdToken(true);
+    if (freshToken) {
+      headers.set("Authorization", `Bearer ${freshToken}`);
+      return request(path, { ...options, headers }, false);
+    }
+  }
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    data = await response.json();
+  } else {
+    data = await response.text();
+  }
+
+  if (!response.ok) {
+    const detail =
+      (data && typeof data === "object" && (data.detail || data.message)) ||
+      (typeof data === "string" && data) ||
+      `Request failed (${response.status})`;
+    throw new Error(detail);
+  }
+
+  return data;
+}
+
+export const api = {
+  get: (path) => request(path, { method: "GET" }),
+  post: (path, body) =>
+    request(path, {
+      method: "POST",
+      body: body instanceof FormData ? body : JSON.stringify(body ?? {}),
+    }),
+  patch: (path, body) =>
+    request(path, {
+      method: "PATCH",
+      body: JSON.stringify(body ?? {}),
+    }),
+  delete: (path) => request(path, { method: "DELETE" }),
+};

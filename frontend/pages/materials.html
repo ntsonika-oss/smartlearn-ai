@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Materials — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>AI PDF Intelligence</h1>
+          <p class="text-muted text-sm mt-1">Upload study PDFs to Firebase Storage, extract chunks with PyMuPDF, generate summaries, and ask grounded questions.</p>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <h2 class="mb-3">Upload Study Material (PDF)</h2>
+        <form id="upload-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="mat-subject">Subject</label>
+              <select class="form-select" id="mat-subject" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mat-topic">Linked Topic (Optional)</label>
+              <select class="form-select" id="mat-topic">
+                <option value="">None</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="mat-title">Material Title</label>
+              <input class="form-input" id="mat-title" placeholder="e.g. Lecture 04 — Graph Traversal" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mat-file">PDF File (max 15 MB)</label>
+              <input class="form-input" id="mat-file" type="file" accept=".pdf,application/pdf" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="upload-btn">
+            <i data-lucide="upload" style="width:16px;height:16px"></i> Upload &amp; Extract Text
+          </button>
+        </form>
+      </div>
+
+      <div class="grid-sidebar-split">
+        <div class="card">
+          <div class="card-header">
+            <h2>Uploaded Materials</h2>
+          </div>
+          <div id="materials-list"></div>
+        </div>
+
+        <aside class="card" id="material-inspector">
+          <p class="text-muted text-sm">Select an uploaded PDF to view summaries, generate quizzes, or ask page-cited questions.</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/materials.js"></script>
+</body>
+</html>

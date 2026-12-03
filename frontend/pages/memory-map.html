@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knowledge Memory Map — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>Knowledge Memory Map</h1>
+          <p class="text-muted text-sm mt-1">Color-coded retention risk across subjects, chapters, and topics.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="recalculate-btn">
+          <i data-lucide="refresh-cw" style="width:16px;height:16px"></i> Recalculate Predictions
+        </button>
+      </div>
+
+      <div id="memory-disclaimer" class="alert alert-info mb-4">
+        <i data-lucide="info" style="width:18px;height:18px;flex-shrink:0;margin-top:2px;"></i>
+        <span id="disclaimer-text">Loading retention prediction methodology...</span>
+      </div>
+
+      <div id="memory-map-root"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/memory-map.js"></script>
+</body>
+</html>

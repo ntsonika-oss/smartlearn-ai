@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Learning — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>My Learning</h1>
+          <p class="text-muted text-sm mt-1">Manage engineering subjects, chapters, topics, difficulty, and study sessions.</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button type="button" class="btn btn-secondary" id="add-subject-btn">
+            <i data-lucide="folder-plus" style="width:16px;height:16px"></i> Add Subject
+          </button>
+          <button type="button" class="btn btn-primary" id="add-topic-btn">
+            <i data-lucide="plus" style="width:16px;height:16px"></i> Add Topic
+          </button>
+        </div>
+      </div>
+
+      <div id="subjects-strip" class="grid-3 mb-4"></div>
+
+      <div class="card mb-4">
+        <div class="card-header flex-wrap">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h2>Topics</h2>
+            <select id="filter-subject-select" class="form-select" style="width:auto;min-width:180px;">
+              <option value="">All Subjects</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-accent btn-sm" id="log-session-btn">
+            <i data-lucide="clock" style="width:15px;height:15px"></i> Log Study Session
+          </button>
+        </div>
+        <div id="topics-table-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Recent Study History</h2>
+        </div>
+        <div id="study-history-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/learning.js"></script>
+</body>
+</html>

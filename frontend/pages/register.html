@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card" style="max-width:480px;">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <i data-lucide="graduation-cap" style="width:22px;height:22px"></i>
+        </div>
+        <h1>Create student account</h1>
+        <p class="text-muted text-sm mt-1">Start tracking study behavior and knowledge retention</p>
+      </div>
+
+      <div id="config-warning" class="alert alert-warning mb-4 hidden"></div>
+      <div id="register-error" class="alert alert-danger mb-4 hidden"></div>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="reg-name">Full Name</label>
+          <input class="form-input" id="reg-name" type="text" placeholder="Aarav Sharma" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-email">Email Address</label>
+          <input class="form-input" id="reg-email" type="email" placeholder="student@university.edu" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-password">Password (min 8 characters)</label>
+          <input class="form-input" id="reg-password" type="password" placeholder="Create a strong password" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="reg-major">Branch / Major</label>
+            <input class="form-input" id="reg-major" type="text" placeholder="Computer Science" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reg-semester">Semester</label>
+            <input class="form-input" id="reg-semester" type="text" placeholder="Semester 6" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reg-institution">College / University</label>
+          <input class="form-input" id="reg-institution" type="text" placeholder="Optional" />
+        </div>
+        <button type="submit" class="btn btn-primary" id="register-submit-btn" style="width:100%;">
+          Create Account
+        </button>
+      </form>
+
+      <p class="text-sm text-muted mt-6" style="text-align:center;">
+        Already have an account? <a href="./login.html">Sign in</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/register.js"></script>
+</body>
+</html>

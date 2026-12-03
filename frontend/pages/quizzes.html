@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Quiz Generator — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>AI Quiz Generator</h1>
+          <p class="text-muted text-sm mt-1">Generate Gemini-powered MCQs from your topics or uploaded PDFs with automatic evaluation and weakness tracking.</p>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <h2 class="mb-3">Configure New Assessment</h2>
+        <form id="quiz-config-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="quiz-topic">Topic</label>
+              <select class="form-select" id="quiz-topic" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="quiz-material">Optional PDF Context</label>
+              <select class="form-select" id="quiz-material">
+                <option value="">None (Topic syllabus only)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="quiz-difficulty">Difficulty</label>
+              <select class="form-select" id="quiz-difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="quiz-count">Number of Questions</label>
+              <select class="form-select" id="quiz-count">
+                <option value="3">3 Questions</option>
+                <option value="5" selected>5 Questions</option>
+                <option value="8">8 Questions</option>
+                <option value="10">10 Questions</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quiz-focus">Focus Concepts (optional, comma-separated)</label>
+            <input class="form-input" id="quiz-focus" placeholder="e.g. Time complexity, AVL rotations" />
+          </div>
+          <button type="submit" class="btn btn-primary" id="generate-quiz-btn">
+            <i data-lucide="sparkles" style="width:16px;height:16px"></i> Generate AI Quiz
+          </button>
+        </form>
+      </div>
+
+      <div id="quiz-workspace" class="mb-4"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Quiz Attempt History</h2>
+        </div>
+        <div id="quiz-history-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/quizzes.js"></script>
+</body>
+</html>

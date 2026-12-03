@@ -1,0 +1,224 @@
+from datetime import datetime, timezone
+import logging
+import math
+from pathlib import Path
+import re
+from typing import Any, Dict, List, Tuple
+import uuid
+
+import pymupdf
+from google.cloud.firestore_v1 import Client as FirestoreClient
+import numpy as np
+
+from app.core.config import get_settings
+from app.core.firebase import get_storage_bucket
+from app.services.firestore_repo import list_docs, user_subcollection
+from app.services.gemini.client import embed_texts
+
+logger = logging.getLogger(__name__)
+
+_SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+
+
+def sanitize_filename(filename: str) -> str:
+    base = Path(filename).name
+    cleaned = _SAFE_FILENAME_RE.sub("_", base).strip("._")
+    return cleaned or "document.pdf"
+
+
+def validate_pdf_upload(filename: str, content: bytes) -> None:
+    settings = get_settings()
+    if not filename.lower().endswith(".pdf"):
+        raise ValueError("Only .pdf files are allowed.")
+    if not content:
+        raise ValueError("Uploaded file is empty.")
+    if len(content) > settings.max_upload_bytes:
+        raise ValueError(
+            f"PDF exceeds maximum allowed size of {settings.MAX_UPLOAD_SIZE_MB} MB."
+        )
+    if not content.lstrip().startswith(b"%PDF-"):
+        raise ValueError("File content does not match a valid PDF header.")
+
+
+def extract_pdf_pages_and_chunks(
+    pdf_bytes: bytes,
+    chunk_size: int = 900,
+    overlap: int = 150,
+) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Extract page-by-page text using PyMuPDF and split into overlapping chunks
+    annotated with source page numbers.
+    """
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        page_count = doc.page_count
+        pages: List[Dict[str, Any]] = []
+        chunks: List[Dict[str, Any]] = []
+        chunk_idx = 0
+
+        for page_num in range(page_count):
+            page = doc.load_page(page_num)
+            raw_text = page.get_text("text") or ""
+            cleaned = re.sub(r"\s+", " ", raw_text).strip()
+            if not cleaned:
+                continue
+            pages.append({"page_number": page_num + 1, "text": cleaned})
+
+            start = 0
+            while start < len(cleaned):
+                end = start + chunk_size
+                chunk_text = cleaned[start:end].strip()
+                if chunk_text:
+                    chunks.append(
+                        {
+                            "chunk_index": chunk_idx,
+                            "page_number": page_num + 1,
+                            "text": chunk_text,
+                        }
+                    )
+                    chunk_idx += 1
+                if end >= len(cleaned):
+                    break
+                start = max(start + 1, end - overlap)
+    finally:
+        doc.close()
+
+    return page_count, pages, chunks
+
+
+def upload_pdf_to_firebase_storage(
+    uid: str,
+    original_filename: str,
+    pdf_bytes: bytes,
+) -> str:
+    """Upload PDF securely to Firebase Cloud Storage scoped under users/{uid}/materials/."""
+    safe_name = sanitize_filename(original_filename)
+    storage_path = f"users/{uid}/materials/{uuid.uuid4().hex}_{safe_name}"
+    bucket = get_storage_bucket()
+    blob = bucket.blob(storage_path)
+    blob.upload_from_string(pdf_bytes, content_type="application/pdf")
+    return storage_path
+
+
+def delete_pdf_from_firebase_storage(storage_path: str) -> None:
+    try:
+        bucket = get_storage_bucket()
+        blob = bucket.blob(storage_path)
+        if blob.exists():
+            blob.delete()
+    except Exception as exc:
+        logger.warning("Failed to delete Firebase Storage blob %s: %s", storage_path, exc)
+
+
+def store_material_chunks(
+    db: FirestoreClient,
+    uid: str,
+    material_id: str,
+    chunks: List[Dict[str, Any]],
+) -> int:
+    """
+    Generate optional Gemini embeddings and store chunks inside
+    users/{uid}/study_materials/{materialId}/chunks subcollection.
+    """
+    if not chunks:
+        return 0
+
+    # Cap stored chunks to prevent unbounded document writes for huge textbooks
+    capped_chunks = chunks[:250]
+    texts = [c["text"] for c in capped_chunks]
+    embeddings = embed_texts(texts)
+
+    chunks_col = (
+        user_subcollection(db, uid, "study_materials")
+        .document(material_id)
+        .collection("chunks")
+    )
+
+    batch = db.batch()
+    writes = 0
+    for chunk, emb in zip(capped_chunks, embeddings):
+        ref = chunks_col.document(f"chunk_{chunk['chunk_index']:04d}")
+        payload: Dict[str, Any] = {
+            "chunk_index": chunk["chunk_index"],
+            "page_number": chunk["page_number"],
+            "text": chunk["text"],
+        }
+        if emb is not None:
+            payload["embedding"] = emb
+        batch.set(ref, payload)
+        writes += 1
+        if writes >= 400:
+            batch.commit()
+            batch = db.batch()
+            writes = 0
+    if writes > 0:
+        batch.commit()
+
+    return len(capped_chunks)
+
+
+def _cosine_similarity(a: List[float], b: List[float]) -> float:
+    va = np.asarray(a, dtype=np.float32)
+    vb = np.asarray(b, dtype=np.float32)
+    denom = float(np.linalg.norm(va) * np.linalg.norm(vb))
+    if denom == 0.0:
+        return 0.0
+    return float(np.dot(va, vb) / denom)
+
+
+def _lexical_score(query: str, text: str) -> float:
+    q_tokens = set(re.findall(r"[a-zA-Z0-9]{3,}", query.lower()))
+    if not q_tokens:
+        return 0.0
+    t_tokens = re.findall(r"[a-zA-Z0-9]{3,}", text.lower())
+    if not t_tokens:
+        return 0.0
+    t_set = set(t_tokens)
+    overlap = len(q_tokens & t_set)
+    tf = sum(1 for tok in t_tokens if tok in q_tokens)
+    return (overlap / len(q_tokens)) * 0.7 + min(1.0, tf / math.sqrt(len(t_tokens) + 1)) * 0.3
+
+
+def retrieve_relevant_chunks(
+    db: FirestoreClient,
+    uid: str,
+    material_id: str,
+    query: str,
+    top_k: int = 5,
+) -> List[Dict[str, Any]]:
+    """Retrieve the top-k most relevant PDF chunks using hybrid embedding + lexical scoring."""
+    chunks_col = (
+        user_subcollection(db, uid, "study_materials")
+        .document(material_id)
+        .collection("chunks")
+    )
+    all_chunks = [snap.to_dict() or {} for snap in chunks_col.stream()]
+    if not all_chunks:
+        return []
+
+    query_embs = embed_texts([query])
+    query_vec = query_embs[0] if query_embs else None
+
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for ch in all_chunks:
+        lex = _lexical_score(query, ch.get("text", ""))
+        emb = ch.get("embedding")
+        if query_vec is not None and isinstance(emb, list) and len(emb) == len(query_vec):
+            cos = max(0.0, _cosine_similarity(query_vec, emb))
+            score = 0.75 * cos + 0.25 * lex
+        else:
+            score = lex
+        scored.append((round(float(score), 4), ch))
+
+    scored.sort(key=lambda item: item[0], reverse=True)
+    results = []
+    for score, ch in scored[:top_k]:
+        results.append(
+            {
+                "chunk_index": int(ch.get("chunk_index", 0)),
+                "page_number": int(ch.get("page_number", 1)),
+                "text": ch.get("text", ""),
+                "score": score,
+            }
+        )
+    return results

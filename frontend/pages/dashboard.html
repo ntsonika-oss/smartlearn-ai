@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>Learning Dashboard</h1>
+          <p class="text-muted text-sm mt-1">Real-time overview of your study activity, quiz accuracy, and retention risks.</p>
+        </div>
+        <div class="flex gap-2">
+          <a href="./learning.html" class="btn btn-secondary btn-sm">Manage Subjects</a>
+          <a href="./quizzes.html" class="btn btn-primary btn-sm">Take AI Quiz</a>
+        </div>
+      </div>
+      <div id="dashboard-content"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+import { initAppShell } from "../components/layout.js";
+import { renderIcons, renderLoadingState, showToast } from "../components/ui.js";
+import { api } from "../services/api.js";
+import { logoutUser, requestPasswordReset } from "../services/auth.js";
+import { escapeHtml } from "../utils/format.js";
+
+async function loadSettings() {
+  const root = document.getElementById("settings-root");
+  root.innerHTML = renderLoadingState("Loading profile...");
+
+  try {
+    const profile = await api.get("/auth/me");
+    root.innerHTML = `
+      <div class="grid-sidebar-split">
+        <div class="card">
+          <h2 class="mb-3">Academic Profile</h2>
+          <form id="profile-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="prof-name">Full Name</label>
+                <input class="form-input" id="prof-name" value="${escapeHtml(profile.full_name)}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof-email">Email</label>
+                <input class="form-input" id="prof-email" value="${escapeHtml(profile.email)}" disabled />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="prof-institution">Institution</label>
+                <input class="form-input" id="prof-institution" value="${escapeHtml(profile.institution || "")}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof-major">Major / Branch</label>
+                <input class="form-input" id="prof-major" value="${escapeHtml(profile.major || "")}" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="prof-semester">Semester</label>
+                <input class="form-input" id="prof-semester" value="${escapeHtml(profile.semester || "")}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof-goal-mins">Daily Study Goal (minutes)</label>
+                <input class="form-input" id="prof-goal-mins" type="number" min="15" max="720" value="${profile.daily_study_goal_minutes}" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="prof-diff">Preferred Quiz Difficulty</label>
+                <select class="form-select" id="prof-diff">
+                  <option value="easy" ${profile.preferred_difficulty === "easy" ? "selected" : ""}>Easy</option>
+                  <option value="medium" ${profile.preferred_difficulty === "medium" ? "selected" : ""}>Medium</option>
+                  <option value="hard" ${profile.preferred_difficulty === "hard" ? "selected" : ""}>Hard</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof-learning-goal">Learning Goal</label>
+                <input class="form-input" id="prof-learning-goal" value="${escapeHtml(profile.learning_goal || "")}" placeholder="e.g. Ace semester exams" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="save-profile-btn">Save Changes</button>
+          </form>
+        </div>
+
+        <div class="card" style="height:fit-content;">
+          <h2 class="mb-3">Account &amp; Security</h2>
+          <p class="text-xs text-muted mb-3">Firebase UID: <code style="font-family:var(--font-mono)">${escapeHtml(profile.uid)}</code></p>
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            <button type="button" class="btn btn-secondary" id="send-pw-reset-btn">
+              <i data-lucide="key-round" style="width:16px;height:16px"></i> Send Password Reset Email
+            </button>
+            <button type="button" class="btn btn-danger" id="settings-logout-btn">
+              <i data-lucide="log-out" style="width:16px;height:16px"></i> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    renderIcons();
+
+    document.getElementById("profile-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("save-profile-btn");
+      btn.disabled = true;
+      try {
+        await api.patch("/auth/me", {
+          full_name: document.getElementById("prof-name").value.trim(),
+          institution: document.getElementById("prof-institution").value.trim() || null,
+          major: document.getElementById("prof-major").value.trim() || null,
+          semester: document.getElementById("prof-semester").value.trim() || null,
+          daily_study_goal_minutes: Number(document.getElementById("prof-goal-mins").value) || 60,
+          preferred_difficulty: document.getElementById("prof-diff").value,
+          learning_goal: document.getElementById("prof-learning-goal").value.trim() || null,
+        });
+        showToast("Profile updated in Firestore.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("send-pw-reset-btn")?.addEventListener("click", async () => {
+      try {
+        await requestPasswordReset(profile.email);
+        showToast("Password reset link sent to your email.", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("settings-logout-btn")?.addEventListener("click", () => {
+      logoutUser("./login.html");
+    });
+  } catch (err) {
+    root.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+}
+
+(async () => {
+  await initAppShell({ activePage: "settings", pageTitle: "Profile and Settings" });
+  await loadSettings();
+})();

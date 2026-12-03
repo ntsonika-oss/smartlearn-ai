@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartLearn AI — Knowledge Retention & Personalized Learning</title>
+  <link rel="stylesheet" href="./css/variables.css" />
+  <link rel="stylesheet" href="./css/global.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <header style="background:#ffffff;border-bottom:1px solid var(--border-color);padding:0.9rem 1.5rem;">
+    <div style="max-width:1160px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:1rem;">
+      <div style="display:flex;align-items:center;gap:0.65rem;font-weight:700;font-size:1.08rem;color:var(--navy-950);">
+        <span style="width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--navy-900),var(--blue-600));color:#fff;display:inline-flex;align-items:center;justify-content:center;">
+          <i data-lucide="graduation-cap" style="width:18px;height:18px"></i>
+        </span>
+        SmartLearn AI
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="./pages/login.html" class="btn btn-secondary">Sign In</a>
+        <a href="./pages/register.html" class="btn btn-primary">Create Account</a>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width:1160px;margin:0 auto;padding:3rem 1.5rem;">
+    <section style="max-width:740px;">
+      <span class="badge badge-blue">Generative AI &amp; Spaced Repetition Platform</span>
+      <h1 style="font-size:2.15rem;line-height:1.2;margin-top:0.85rem;color:var(--navy-950);">
+        Predict Forgetting Risks. Personalize Revision. Master Engineering Subjects.
+      </h1>
+      <p class="text-secondary mt-3" style="font-size:1.02rem;line-height:1.65;">
+        SmartLearn AI combines an explainable knowledge retention predictor, adaptive spaced-repetition planner,
+        Google Gemini AI quiz &amp; tutor engine, and retrieval-grounded PDF intelligence to help engineering students
+        retain complex concepts long-term.
+      </p>
+      <div class="flex items-center gap-3 mt-6 flex-wrap">
+        <a href="./pages/register.html" class="btn btn-primary">Get Started Free</a>
+        <a href="./pages/login.html" class="btn btn-secondary">Student Sign In</a>
+      </div>
+    </section>
+
+    <section class="grid-3 mt-6" style="margin-top:3rem;">
+      <div class="card">
+        <div class="badge badge-blue mb-2">Retention Prediction</div>
+        <h3>Knowledge Memory Map</h3>
+        <p class="text-secondary text-sm mt-2">
+          Visualizes Low, Medium, and High retention risks per topic using study recency, quiz accuracy, revision frequency, and difficulty.
+        </p>
+      </div>
+      <div class="card">
+        <div class="badge badge-violet mb-2">Google Gemini AI</div>
+        <h3>Adaptive Quizzes &amp; AI Tutor</h3>
+        <p class="text-secondary text-sm mt-2">
+          Generates topic-wise and PDF-grounded MCQs, evaluates responses securely on the backend, detects weak concepts, and explains mistakes.
+        </p>
+      </div>
+      <div class="card">
+        <div class="badge badge-green mb-2">PDF Intelligence</div>
+        <h3>Retrieval-Grounded Study</h3>
+        <p class="text-secondary text-sm mt-2">
+          Upload lecture notes to Firebase Storage, extract text with PyMuPDF, generate chapter summaries, and ask page-cited questions.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module">
+    import { waitForAuthState } from "./js/services/auth.js";
+    if (window.lucide) window.lucide.createIcons();
+    const state = await waitForAuthState();
+    if (state.configured && state.user) {
+      window.location.href = "./pages/dashboard.html";
+    }
+  </script>
+</body>
+</html>

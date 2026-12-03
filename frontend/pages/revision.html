@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Revision Planner — SmartLearn AI</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/global.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="page-root">
+      <div class="page-header">
+        <div>
+          <h1>Smart Revision Planner</h1>
+          <p class="text-muted text-sm mt-1">Adaptive daily and weekly spaced-repetition schedule prioritizing high-risk topics.</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button type="button" class="btn btn-secondary" id="ai-tip-btn">
+            <i data-lucide="sparkles" style="width:16px;height:16px"></i> AI Study Tip
+          </button>
+          <button type="button" class="btn btn-primary" id="sync-plan-btn">
+            <i data-lucide="refresh-cw" style="width:16px;height:16px"></i> Recalculate Schedule
+          </button>
+        </div>
+      </div>
+
+      <div id="ai-tip-banner" class="alert alert-info mb-4 hidden"></div>
+      <div id="revision-root"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="../js/pages/revision.js"></script>
+</body>
+</html>
