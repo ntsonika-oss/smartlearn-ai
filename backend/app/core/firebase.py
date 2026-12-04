@@ -3,6 +3,8 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
+os.environ.setdefault("GRPC_DNS_RESOLVER", "native")
+
 import firebase_admin
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials, firestore, storage

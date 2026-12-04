@@ -47,7 +47,6 @@ class RedisSlidingWindowRateLimiter:
 
         current_count = int(results[1])
         if current_count >= self.max_requests:
-            # Roll back the member we just added since request is rejected
             self.redis.zrem(redis_key, member)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -59,12 +58,16 @@ class RedisSlidingWindowRateLimiter:
 
 
 _redis_client: Optional[redis.Redis] = None
+_redis_custom_override: bool = False
+_redis_retry_after: float = 0.0
 
 
 def set_redis_client(client: Optional[redis.Redis]) -> None:
     """Override the module Redis client (useful for unit/integration testing)."""
-    global _redis_client
+    global _redis_client, _redis_custom_override, _redis_retry_after
     _redis_client = client
+    _redis_custom_override = client is not None
+    _redis_retry_after = 0.0
 
 
 def get_redis_client() -> redis.Redis:
@@ -74,22 +77,34 @@ def get_redis_client() -> redis.Redis:
         _redis_client = redis.Redis.from_url(
             settings.REDIS_URL,
             decode_responses=True,
-            socket_connect_timeout=1.5,
-            socket_timeout=1.5,
+            socket_connect_timeout=0.35,
+            socket_timeout=0.5,
         )
     return _redis_client
 
 
 def check_redis_health() -> bool:
+    global _redis_retry_after
+    if not _redis_custom_override and time.monotonic() < _redis_retry_after:
+        return False
     try:
-        return bool(get_redis_client().ping())
+        ok = bool(get_redis_client().ping())
+        _redis_retry_after = 0.0
+        return ok
     except Exception:
+        _redis_retry_after = time.monotonic() + 30.0
         return False
 
 
 def enforce_ai_rate_limit(uid: str) -> None:
     """Enforce per-student Redis-backed rate limiting on Gemini AI & PDF intelligence endpoints."""
+    global _redis_retry_after
     settings = get_settings()
+
+    if settings.RATE_LIMIT_FAIL_OPEN and not _redis_custom_override:
+        if time.monotonic() < _redis_retry_after:
+            return
+
     try:
         limiter = RedisSlidingWindowRateLimiter(
             redis_client=get_redis_client(),
@@ -97,11 +112,13 @@ def enforce_ai_rate_limit(uid: str) -> None:
             window_seconds=60,
         )
         limiter.check(uid)
+        _redis_retry_after = 0.0
     except HTTPException:
         raise
     except redis.RedisError as exc:
         if settings.RATE_LIMIT_FAIL_OPEN:
-            logger.warning("Redis unavailable for rate limiting (failing open): %s", exc)
+            _redis_retry_after = time.monotonic() + 30.0
+            logger.warning("Redis unavailable for rate limiting (failing open for 30s): %s", exc)
             return
         logger.error("Redis unavailable for rate limiting (failing closed): %s", exc)
         raise HTTPException(

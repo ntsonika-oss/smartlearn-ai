@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
 
     # Redis Rate Limiter
-    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_URL: str = "redis://127.0.0.1:6379/0"
     RATE_LIMIT_AI_PER_MINUTE: int = 20
     RATE_LIMIT_FAIL_OPEN: bool = True
 
