@@ -8,7 +8,7 @@
    ```env
    GEMINI_API_KEY=your-actual-gemini-api-key
    GEMINI_MODEL=gemini-3.5-flash-lite
-   GEMINI_EMBEDDING_MODEL=text-embedding-004
+   GEMINI_EMBEDDING_MODEL=gemini-embedding-001
    ```
 4. Never place `GEMINI_API_KEY` in `frontend/` files. All AI requests run exclusively through FastAPI.
 

@@ -399,6 +399,13 @@ function openTopicModal(existing = null) {
     `,
   });
 
+  modal.querySelector("#top-subj")?.addEventListener("change", (e) => {
+    const picked = subjects.find((s) => s.id === e.target.value);
+    const list = modal.querySelector("#chapter-suggestions");
+    if (list && picked) {
+      list.innerHTML = (picked.chapters || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join("");
+    }
+  });
   modal.querySelector("#top-cancel")?.addEventListener("click", closeModal);
   modal.querySelector("#top-save")?.addEventListener("click", async () => {
     const title = modal.querySelector("#top-title").value.trim();
