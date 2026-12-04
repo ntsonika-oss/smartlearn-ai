@@ -1,6 +1,6 @@
-# SmartLearn AI — Knowledge Retention & Personalized Learning Platform
+# AI-Powered Knowledge Retention and Personalized Learning Predictor (SmartLearn AI)
 
-SmartLearn AI is a full-stack Generative AI educational platform designed to help engineering students understand forgetting patterns, predict knowledge retention risks, schedule personalized spaced repetition, take AI-generated assessments, and study interactively from uploaded PDF documents.
+**SmartLearn AI** is a full-stack Generative AI educational platform designed to help engineering students understand forgetting patterns, predict knowledge retention risks, schedule personalized spaced repetition, take AI-generated assessments, and study interactively from uploaded PDF documents.
 
 ## Official Project Objectives
 

@@ -3,7 +3,9 @@
 .env.*
 !.env.example
 frontend/js/config/env.js
+firebase-service-account.json
 *serviceAccount*.json
+*service-account*.json
 *firebase-adminsdk*.json
 *.pem
 *.key
