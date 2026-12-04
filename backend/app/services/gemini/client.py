@@ -277,7 +277,8 @@ def generate_revision_tip(high_risk_topics: List[str], overdue_count: int) -> Op
             config=types.GenerateContentConfig(temperature=0.4),
         )
         return (response.text or "").strip() or None
-    except Exception:
+    except Exception as exc:
+        logger.error("Gemini revision tip call failed (model=%s): %s", settings.GEMINI_MODEL, exc)
         return None
 
 

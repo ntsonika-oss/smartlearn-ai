@@ -19,7 +19,7 @@ SmartLearn AI is configured for split cloud deployment (recommended) or Docker C
    - `FIREBASE_STORAGE_BUCKET=your-firebase-project-id.firebasestorage.app`
    - `FIREBASE_SERVICE_ACCOUNT_JSON=<paste single-line JSON of service account>`
    - `GEMINI_API_KEY=<your-gemini-api-key>`
-   - `GEMINI_MODEL=gemini-2.5-flash`
+   - `GEMINI_MODEL=gemini-3.5-flash-lite`
    - `REDIS_URL=<managed-redis-url>`
    - `RATE_LIMIT_AI_PER_MINUTE=20`
    - `RATE_LIMIT_FAIL_OPEN=false`

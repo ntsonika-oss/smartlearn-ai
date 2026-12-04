@@ -88,6 +88,7 @@ def health_check():
         "firebase_configured": settings.is_firebase_configured,
         "firebase_project_id": settings.FIREBASE_PROJECT_ID,
         "gemini_configured": settings.is_gemini_configured,
+        "gemini_model": settings.GEMINI_MODEL,
         "redis_connected": check_redis_health(),
         "ocr_enabled": settings.OCR_ENABLED,
     }
