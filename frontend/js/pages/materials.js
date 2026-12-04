@@ -86,7 +86,7 @@ function renderMaterialsList() {
                 ${escapeHtml(m.subject_name)}${m.topic_title ? ` • ${escapeHtml(m.topic_title)}` : ""}
               </div>
               <div class="text-xs text-secondary mt-1">
-                ${m.page_count} pages${m.ocr_pages_count ? ` (${m.ocr_pages_count} OCR)` : ""} • ${m.chunk_count} indexed chunks • ${formatFileSize(m.file_size_bytes)} • ${formatDate(m.created_at)}
+                ${m.page_count} pages${m.ocr_pages_count ? ` (${m.ocr_pages_count} OCR)` : ""} • ${m.chunk_count} indexed chunks • ${formatFileSize(m.file_size_bytes)} • ${m.storage_backend === "local_fallback" ? "Local PDF + Firestore" : "Firebase Storage"} • ${formatDate(m.created_at)}
               </div>
             </div>
             <div class="flex gap-1">

@@ -13,6 +13,7 @@ class StudyMaterialResponse(BaseModel):
     title: str
     original_filename: str
     storage_path: str
+    storage_backend: str = "firebase_storage"
     file_size_bytes: int
     page_count: int
     ocr_pages_count: int = 0

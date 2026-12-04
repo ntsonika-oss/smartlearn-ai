@@ -19,7 +19,11 @@ from app.api.routes import (
 )
 from app.core.config import get_settings
 from app.middleware.rate_limit import RequestSizeLimitMiddleware, check_redis_health
-from app.services.gemini.client import AIServiceError, AIServiceUnavailableError
+from app.services.gemini.client import (
+    AIServiceError,
+    AIServiceTransientError,
+    AIServiceUnavailableError,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,6 +55,15 @@ app.add_middleware(
 async def ai_unavailable_handler(_request: Request, exc: AIServiceUnavailableError):
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": str(exc)},
+    )
+
+
+@app.exception_handler(AIServiceTransientError)
+async def ai_transient_handler(_request: Request, exc: AIServiceTransientError):
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        headers={"Retry-After": "10"},
         content={"detail": str(exc)},
     )
 

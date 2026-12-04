@@ -38,15 +38,19 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+    GEMINI_MAX_RETRIES: int = 3
+    GEMINI_RETRY_BASE_DELAY: float = 1.0
 
     # Redis Rate Limiter
     REDIS_URL: str = "redis://127.0.0.1:6379/0"
     RATE_LIMIT_AI_PER_MINUTE: int = 20
     RATE_LIMIT_FAIL_OPEN: bool = True
 
-    # PDF & OCR Settings
+    # PDF, Storage & OCR Settings
     MAX_UPLOAD_SIZE_MB: int = 15
     MAX_REQUEST_BODY_MB: int = 20
+    STORAGE_FALLBACK_LOCAL: bool = True
+    LOCAL_STORAGE_DIR: str = "./uploads"
     OCR_ENABLED: bool = True
     OCR_DPI: int = 200
 
@@ -78,6 +82,13 @@ class Settings(BaseSettings):
         if backend_relative.exists():
             return backend_relative
         return candidate
+
+    @property
+    def local_storage_path(self) -> Path:
+        raw = Path(self.LOCAL_STORAGE_DIR)
+        resolved = raw if raw.is_absolute() else (BACKEND_DIR / raw)
+        resolved.mkdir(parents=True, exist_ok=True)
+        return resolved.resolve()
 
     @property
     def is_firebase_configured(self) -> bool:

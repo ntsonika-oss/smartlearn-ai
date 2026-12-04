@@ -53,8 +53,8 @@ def test_pdf_upload_validation_and_retrieval(client, monkeypatch):
 
     # 3. Valid PDF upload with mocked Firebase Storage & Gemini Q&A
     monkeypatch.setattr(
-        "app.api.routes.materials.upload_pdf_to_firebase_storage",
-        lambda uid, filename, _bytes: f"users/{uid}/materials/mock_{filename}",
+        "app.api.routes.materials.upload_pdf_to_storage",
+        lambda uid, filename, _bytes: (f"users/{uid}/materials/mock_{filename}", "firebase_storage"),
     )
     monkeypatch.setattr(
         "app.services.pdf.processor.embed_texts",
@@ -128,8 +128,8 @@ def test_scanned_image_only_pdf_ocr(client, monkeypatch):
     doc.close()
 
     monkeypatch.setattr(
-        "app.api.routes.materials.upload_pdf_to_firebase_storage",
-        lambda uid, filename, _bytes: f"users/{uid}/materials/ocr_{filename}",
+        "app.api.routes.materials.upload_pdf_to_storage",
+        lambda uid, filename, _bytes: (f"users/{uid}/materials/ocr_{filename}", "firebase_storage"),
     )
     monkeypatch.setattr(
         "app.services.pdf.processor.embed_texts",
@@ -146,4 +146,39 @@ def test_scanned_image_only_pdf_ocr(client, monkeypatch):
     assert mat["page_count"] == 1
     assert mat["ocr_pages_count"] == 1
     assert mat["chunk_count"] >= 1
+
+
+def test_local_storage_fallback_when_firebase_bucket_missing(client, tmp_path, monkeypatch):
+    sub = client.post("/api/v1/subjects", json={"name": "Networks"}).json()
+    pdf_bytes = _build_sample_pdf_bytes(["Packet switching uses store-and-forward routing."])
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "STORAGE_FALLBACK_LOCAL", True)
+    monkeypatch.setattr(settings, "LOCAL_STORAGE_DIR", str(tmp_path))
+
+    def _missing_bucket(_uid, _filename, _bytes):
+        raise RuntimeError("404 The specified bucket does not exist.")
+
+    monkeypatch.setattr(
+        "app.services.pdf.processor.upload_pdf_to_firebase_storage",
+        _missing_bucket,
+    )
+    monkeypatch.setattr("app.services.pdf.processor.embed_texts", lambda texts: [None for _ in texts])
+
+    up = client.post(
+        "/api/v1/materials/upload",
+        data={"subject_id": sub["id"], "title": "Packet Switching"},
+        files={"file": ("packets.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up.status_code == 201
+    mat = up.json()
+    assert mat["storage_backend"] == "local_fallback"
+    assert mat["storage_path"].startswith("local://users/")
+    stored_files = list(tmp_path.rglob("*.pdf"))
+    assert len(stored_files) == 1
+
+    # Deleting material removes the local fallback file cleanly
+    del_resp = client.delete(f"/api/v1/materials/{mat['id']}")
+    assert del_resp.status_code == 204
+    assert list(tmp_path.rglob("*.pdf")) == []
 

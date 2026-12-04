@@ -169,6 +169,41 @@ def upload_pdf_to_firebase_storage(
     return storage_path
 
 
+def upload_pdf_to_storage(
+    uid: str,
+    original_filename: str,
+    pdf_bytes: bytes,
+) -> Tuple[str, str]:
+    """
+    Upload PDF to Firebase Cloud Storage when the bucket is provisioned (Blaze plan).
+    If the bucket is not provisioned on the Spark plan and STORAGE_FALLBACK_LOCAL=true,
+    persist the validated PDF securely on local disk while keeping all chunks/indexes in Firestore.
+    Returns (storage_path, storage_backend).
+    """
+    settings = get_settings()
+    try:
+        storage_path = upload_pdf_to_firebase_storage(uid, original_filename, pdf_bytes)
+        return storage_path, "firebase_storage"
+    except Exception as exc:
+        err_msg = str(exc)
+        bucket_missing = "404" in err_msg or "does not exist" in err_msg.lower() or "not configured" in err_msg.lower()
+        if not settings.STORAGE_FALLBACK_LOCAL or not bucket_missing:
+            raise
+        logger.warning(
+            "Firebase Cloud Storage bucket unavailable (%s). Using local PDF fallback while indexing chunks in Cloud Firestore.",
+            err_msg,
+        )
+        safe_name = sanitize_filename(original_filename)
+        rel_path = Path("users") / uid / "materials" / f"{uuid.uuid4().hex}_{safe_name}"
+        base_dir = settings.local_storage_path
+        dest = (base_dir / rel_path).resolve()
+        if base_dir not in dest.parents:
+            raise ValueError("Invalid local storage path.")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(pdf_bytes)
+        return f"local://{rel_path.as_posix()}", "local_fallback"
+
+
 def delete_pdf_from_firebase_storage(storage_path: str) -> None:
     try:
         bucket = get_storage_bucket()
@@ -177,6 +212,20 @@ def delete_pdf_from_firebase_storage(storage_path: str) -> None:
             blob.delete()
     except Exception as exc:
         logger.warning("Failed to delete Firebase Storage blob %s: %s", storage_path, exc)
+
+
+def delete_pdf_from_storage(storage_path: str) -> None:
+    if not storage_path:
+        return
+    if storage_path.startswith("local://"):
+        settings = get_settings()
+        rel = storage_path[len("local://") :]
+        base_dir = settings.local_storage_path
+        target = (base_dir / rel).resolve()
+        if base_dir in target.parents and target.exists():
+            target.unlink()
+        return
+    delete_pdf_from_firebase_storage(storage_path)
 
 
 def store_material_chunks(

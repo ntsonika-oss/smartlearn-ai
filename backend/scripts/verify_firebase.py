@@ -112,10 +112,22 @@ def main() -> int:
 
     try:
         bucket = get_storage_bucket()
-        blob = bucket.blob("_smartlearn_healthcheck/probe.txt")
-        blob.upload_from_string(b"smartlearn-storage-ok", content_type="text/plain")
-        blob.delete()
-        print("[4/4] Firebase Cloud Storage upload/delete probe: OK")
+        if not bucket.exists():
+            msg = (
+                f"Bucket '{bucket.name}' does not exist yet (Firebase Storage requires upgrading "
+                "the project to the Blaze billing plan)."
+            )
+            if settings.STORAGE_FALLBACK_LOCAL:
+                print(f"[4/4] Firebase Cloud Storage: NOT PROVISIONED ({msg})")
+                print("      -> STORAGE_FALLBACK_LOCAL=true is active (PDF uploads work locally + Firestore chunks).")
+            else:
+                print(f"[4/4] Firebase Cloud Storage check FAILED: {msg}")
+                return 1
+        else:
+            blob = bucket.blob("_smartlearn_healthcheck/probe.txt")
+            blob.upload_from_string(b"smartlearn-storage-ok", content_type="text/plain")
+            blob.delete()
+            print("[4/4] Firebase Cloud Storage upload/delete probe: OK")
     except Exception as exc:
         print(f"[4/4] Firebase Cloud Storage check FAILED: {exc}")
         return 1

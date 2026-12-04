@@ -20,11 +20,11 @@ from app.services.firestore_repo import (
 )
 from app.services.gemini.client import answer_from_document, generate_document_summaries
 from app.services.pdf.processor import (
-    delete_pdf_from_firebase_storage,
+    delete_pdf_from_storage,
     extract_pdf_pages_and_chunks,
     retrieve_relevant_chunks,
     store_material_chunks,
-    upload_pdf_to_firebase_storage,
+    upload_pdf_to_storage,
     validate_pdf_upload,
 )
 
@@ -45,6 +45,7 @@ def _to_material_response(
         title=m.get("title", m.get("original_filename", "Material")),
         original_filename=m.get("original_filename", "document.pdf"),
         storage_path=m.get("storage_path", ""),
+        storage_backend=m.get("storage_backend", "firebase_storage"),
         file_size_bytes=int(m.get("file_size_bytes", 0)),
         page_count=int(m.get("page_count", 0)),
         ocr_pages_count=int(m.get("ocr_pages_count", 0)),
@@ -115,11 +116,11 @@ async def upload_material(
         )
 
     try:
-        storage_path = upload_pdf_to_firebase_storage(current_user.uid, filename, pdf_bytes)
+        storage_path, storage_backend = upload_pdf_to_storage(current_user.uid, filename, pdf_bytes)
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Firebase Cloud Storage upload failed: {exc}",
+            detail=f"Study material storage failed: {exc}",
         ) from exc
 
     now = datetime.now(timezone.utc)
@@ -130,6 +131,7 @@ async def upload_material(
         "title": title.strip(),
         "original_filename": filename,
         "storage_path": storage_path,
+        "storage_backend": storage_backend,
         "file_size_bytes": len(pdf_bytes),
         "page_count": page_count,
         "ocr_pages_count": ocr_pages_count,
@@ -279,7 +281,7 @@ def delete_material(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Material not found.")
 
     if material.get("storage_path"):
-        delete_pdf_from_firebase_storage(material["storage_path"])
+        delete_pdf_from_storage(material["storage_path"])
 
     mat_ref = user_subcollection(db, current_user.uid, "study_materials").document(material_id)
     batch = db.batch()

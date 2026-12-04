@@ -1,6 +1,8 @@
 import json
 import logging
-from typing import Dict, List, Optional
+import random
+import time
+from typing import Any, Dict, List, Optional
 
 from google import genai
 from google.genai import types
@@ -17,6 +19,10 @@ class AIServiceUnavailableError(RuntimeError):
 
 class AIServiceError(RuntimeError):
     """Raised when Gemini API fails or returns invalid output."""
+
+
+class AIServiceTransientError(AIServiceError):
+    """Raised when Gemini API remains temporarily unavailable (e.g. 503/429) after bounded retries."""
 
 
 class GeneratedMCQSchema(BaseModel):
@@ -42,6 +48,89 @@ def _get_client() -> genai.Client:
     return genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    """Return True only for temporary capacity/rate/network errors safe to retry."""
+    if isinstance(exc, (TimeoutError, ConnectionError)):
+        return True
+    status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if status_code in (429, 500, 502, 503, 504):
+        return True
+    msg = str(exc).upper()
+    return any(
+        marker in msg
+        for marker in (
+            "503",
+            "429",
+            "UNAVAILABLE",
+            "RESOURCE_EXHAUSTED",
+            "HIGH DEMAND",
+            "OVERLOADED",
+            "TEMPORARILY",
+        )
+    )
+
+
+def _generate_content_with_retry(
+    client: genai.Client,
+    *,
+    contents: Any,
+    config: types.GenerateContentConfig,
+    operation_name: str,
+) -> Any:
+    """
+    Call Gemini generate_content using ONLY settings.GEMINI_MODEL with bounded
+    exponential-backoff retries on transient 503/429 errors. Never switches models.
+    """
+    settings = get_settings()
+    model_id = settings.GEMINI_MODEL
+    max_attempts = max(1, min(5, int(settings.GEMINI_MAX_RETRIES)))
+    base_delay = max(0.0, float(settings.GEMINI_RETRY_BASE_DELAY))
+
+    last_exc: Optional[Exception] = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return client.models.generate_content(
+                model=model_id,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            last_exc = exc
+            if not _is_transient_gemini_error(exc) or attempt >= max_attempts:
+                break
+            delay = base_delay * (2 ** (attempt - 1))
+            if base_delay > 0:
+                delay += random.uniform(0.0, 0.35)
+            logger.warning(
+                "Transient Gemini error during %s (model=%s, attempt %d/%d): %s. Retrying in %.2fs...",
+                operation_name,
+                model_id,
+                attempt,
+                max_attempts,
+                exc,
+                delay,
+            )
+            if delay > 0:
+                time.sleep(delay)
+
+    assert last_exc is not None
+    if _is_transient_gemini_error(last_exc):
+        logger.error(
+            "Gemini %s failed after %d attempts on model=%s: %s",
+            operation_name,
+            max_attempts,
+            model_id,
+            last_exc,
+        )
+        raise AIServiceTransientError(
+            f"Google Gemini model '{model_id}' is temporarily experiencing high demand "
+            f"(retried {max_attempts} times without switching models). Please try again in a few seconds."
+        ) from last_exc
+
+    logger.exception("Gemini %s failed on model=%s: %s", operation_name, model_id, last_exc)
+    raise AIServiceError(f"AI {operation_name} failed on model '{model_id}': {last_exc}") from last_exc
+
+
 def generate_mcq_quiz(
     topic_title: str,
     subject_name: str,
@@ -52,7 +141,6 @@ def generate_mcq_quiz(
     focus_concepts: Optional[List[str]] = None,
 ) -> GeneratedQuizPayload:
     """Generate structured multiple-choice questions using Google Gen AI SDK."""
-    settings = get_settings()
     client = _get_client()
 
     context_block = ""
@@ -79,16 +167,18 @@ def generate_mcq_quiz(
         "- Do not repeat questions or include 'All of the above' / 'None of the above' unless mathematically necessary."
     )
 
+    response = _generate_content_with_retry(
+        client,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.4,
+            response_mime_type="application/json",
+            response_schema=GeneratedQuizPayload,
+        ),
+        operation_name="quiz generation",
+    )
+
     try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.4,
-                response_mime_type="application/json",
-                response_schema=GeneratedQuizPayload,
-            ),
-        )
         raw_text = response.text or ""
         parsed = GeneratedQuizPayload.model_validate(json.loads(raw_text))
         if len(parsed.questions) > num_questions:
@@ -96,11 +186,11 @@ def generate_mcq_quiz(
         if not parsed.questions:
             raise AIServiceError("Gemini returned an empty quiz.")
         return parsed
-    except AIServiceUnavailableError:
+    except AIServiceError:
         raise
     except Exception as exc:
-        logger.exception("Gemini quiz generation failed: %s", exc)
-        raise AIServiceError(f"AI quiz generation failed: {exc}") from exc
+        logger.exception("Failed to parse Gemini quiz JSON: %s", exc)
+        raise AIServiceError(f"AI quiz generation returned invalid structured output: {exc}") from exc
 
 
 def generate_tutor_response(
@@ -111,7 +201,6 @@ def generate_tutor_response(
     document_context: str = "",
 ) -> str:
     """Generate a personalized AI tutor reply using Gemini with student & PDF context."""
-    settings = get_settings()
     client = _get_client()
 
     mode_instructions = {
@@ -146,24 +235,19 @@ def generate_tutor_response(
         types.Content(role="user", parts=[types.Part.from_text(text=user_prompt)])
     )
 
-    try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=formatted_contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.5,
-            ),
-        )
-        text = (response.text or "").strip()
-        if not text:
-            raise AIServiceError("Gemini returned an empty response.")
-        return text
-    except AIServiceUnavailableError:
-        raise
-    except Exception as exc:
-        logger.exception("Gemini tutor generation failed: %s", exc)
-        raise AIServiceError(f"AI tutor request failed: {exc}") from exc
+    response = _generate_content_with_retry(
+        client,
+        contents=formatted_contents,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=0.5,
+        ),
+        operation_name="tutor request",
+    )
+    text = (response.text or "").strip()
+    if not text:
+        raise AIServiceError("Gemini returned an empty response.")
+    return text
 
 
 def generate_document_summaries(
@@ -171,10 +255,8 @@ def generate_document_summaries(
     page_excerpts: List[Dict[str, object]],
 ) -> tuple[str, str]:
     """Generate an overall document summary and chapter/section-wise summary from PDF pages."""
-    settings = get_settings()
     client = _get_client()
 
-    # Sample up to ~12,000 chars across pages evenly so large PDFs stay within context limits
     combined_parts: List[str] = []
     total_chars = 0
     max_chars = 12000
@@ -199,23 +281,22 @@ def generate_document_summaries(
         overall_summary: str
         chapter_summaries: str
 
+    response = _generate_content_with_retry(
+        client,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.3,
+            response_mime_type="application/json",
+            response_schema=DocSummarySchema,
+        ),
+        operation_name="document summary",
+    )
     try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-                response_mime_type="application/json",
-                response_schema=DocSummarySchema,
-            ),
-        )
         parsed = DocSummarySchema.model_validate(json.loads(response.text or "{}"))
         return parsed.overall_summary.strip(), parsed.chapter_summaries.strip()
-    except AIServiceUnavailableError:
-        raise
     except Exception as exc:
-        logger.exception("Gemini PDF summary generation failed: %s", exc)
-        raise AIServiceError(f"AI document summary failed: {exc}") from exc
+        logger.exception("Failed to parse Gemini summary JSON: %s", exc)
+        raise AIServiceError(f"AI document summary returned invalid output: {exc}") from exc
 
 
 def answer_from_document(
@@ -224,7 +305,6 @@ def answer_from_document(
     retrieved_chunks: List[Dict[str, object]],
 ) -> str:
     """Answer a student's question grounded strictly in retrieved PDF chunks with page citations."""
-    settings = get_settings()
     client = _get_client()
 
     context_blocks = []
@@ -242,21 +322,16 @@ def answer_from_document(
         f"Student Question: {question}"
     )
 
-    try:
-        response = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(temperature=0.25),
-        )
-        text = (response.text or "").strip()
-        if not text:
-            raise AIServiceError("Gemini returned an empty answer.")
-        return text
-    except AIServiceUnavailableError:
-        raise
-    except Exception as exc:
-        logger.exception("Gemini document Q&A failed: %s", exc)
-        raise AIServiceError(f"AI document Q&A failed: {exc}") from exc
+    response = _generate_content_with_retry(
+        client,
+        contents=prompt,
+        config=types.GenerateContentConfig(temperature=0.25),
+        operation_name="document Q&A",
+    )
+    text = (response.text or "").strip()
+    if not text:
+        raise AIServiceError("Gemini returned an empty answer.")
+    return text
 
 
 def generate_revision_tip(high_risk_topics: List[str], overdue_count: int) -> Optional[str]:
@@ -294,7 +369,6 @@ def embed_texts(texts: List[str]) -> List[Optional[List[float]]]:
     try:
         client = _get_client()
         vectors: List[Optional[List[float]]] = []
-        # Process in small batches to avoid payload limits
         batch_size = 20
         for i in range(0, len(texts), batch_size):
             batch = texts[i : i + batch_size]
@@ -333,4 +407,3 @@ def extract_text_from_image_with_gemini(image_bytes: bytes, mime_type: str = "im
     except Exception as exc:
         logger.warning("Gemini Vision OCR fallback skipped/failed: %s", exc)
         return ""
-
