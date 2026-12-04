@@ -47,6 +47,7 @@ def _to_material_response(
         storage_path=m.get("storage_path", ""),
         file_size_bytes=int(m.get("file_size_bytes", 0)),
         page_count=int(m.get("page_count", 0)),
+        ocr_pages_count=int(m.get("ocr_pages_count", 0)),
         chunk_count=int(m.get("chunk_count", 0)),
         has_summary=bool(m.get("ai_summary")),
         ai_summary=m.get("ai_summary"),
@@ -106,11 +107,11 @@ async def upload_material(
     filename = file.filename or "document.pdf"
     validate_pdf_upload(filename, pdf_bytes)
 
-    page_count, pages, chunks = extract_pdf_pages_and_chunks(pdf_bytes)
+    page_count, pages, chunks, ocr_pages_count = extract_pdf_pages_and_chunks(pdf_bytes)
     if not chunks:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Could not extract readable text from this PDF (it may be scanned images without OCR).",
+            detail="Could not extract readable text from this PDF (even after OCR).",
         )
 
     try:
@@ -131,6 +132,7 @@ async def upload_material(
         "storage_path": storage_path,
         "file_size_bytes": len(pdf_bytes),
         "page_count": page_count,
+        "ocr_pages_count": ocr_pages_count,
         "chunk_count": 0,
         "ai_summary": None,
         "chapter_summaries": None,

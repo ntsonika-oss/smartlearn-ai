@@ -3,21 +3,70 @@ import logging
 import math
 from pathlib import Path
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import uuid
 
+import numpy as np
+from PIL import Image
 import pymupdf
 from google.cloud.firestore_v1 import Client as FirestoreClient
-import numpy as np
 
 from app.core.config import get_settings
 from app.core.firebase import get_storage_bucket
-from app.services.firestore_repo import list_docs, user_subcollection
-from app.services.gemini.client import embed_texts
+from app.services.firestore_repo import user_subcollection
+from app.services.gemini.client import embed_texts, extract_text_from_image_with_gemini
 
 logger = logging.getLogger(__name__)
 
 _SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
+_ocr_engine: Optional[Any] = None
+
+
+def _get_ocr_engine():
+    """Lazily initialize RapidOCR ONNX engine once per process."""
+    global _ocr_engine
+    if _ocr_engine is None:
+        from rapidocr_onnxruntime import RapidOCR
+
+        _ocr_engine = RapidOCR()
+    return _ocr_engine
+
+
+def _ocr_page_pixmap(page: pymupdf.Page, dpi: int = 200) -> str:
+    """Render a scanned PDF page to an image and extract text via RapidOCR (+ Gemini Vision fallback)."""
+    pix = page.get_pixmap(dpi=dpi, alpha=False)
+    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    if max(img.size) > 1500:
+        scale = 1500.0 / max(img.size)
+        img = img.resize(
+            (max(1, int(img.width * scale)), max(1, int(img.height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+
+    ocr_text = ""
+    try:
+        engine = _get_ocr_engine()
+        result, _ = engine(np.asarray(img))
+        if not result and max(img.size) > 1000:
+            scale2 = 1000.0 / max(img.size)
+            small = img.resize(
+                (max(1, int(img.width * scale2)), max(1, int(img.height * scale2))),
+                Image.Resampling.LANCZOS,
+            )
+            result, _ = engine(np.asarray(small))
+        if result:
+            lines = [str(item[1]).strip() for item in result if len(item) >= 2 and str(item[1]).strip()]
+            ocr_text = " ".join(lines)
+    except Exception as exc:
+        logger.warning("RapidOCR failed on page %s: %s", page.number + 1, exc)
+
+    if len(ocr_text.strip()) < 15:
+        png_bytes = pix.tobytes("png")
+        vision_text = extract_text_from_image_with_gemini(png_bytes, mime_type="image/png")
+        if len(vision_text.strip()) > len(ocr_text.strip()):
+            ocr_text = vision_text
+
+    return re.sub(r"\s+", " ", ocr_text).strip()
 
 
 def sanitize_filename(filename: str) -> str:
@@ -44,25 +93,44 @@ def extract_pdf_pages_and_chunks(
     pdf_bytes: bytes,
     chunk_size: int = 900,
     overlap: int = 150,
-) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]]]:
+) -> Tuple[int, List[Dict[str, Any]], List[Dict[str, Any]], int]:
     """
-    Extract page-by-page text using PyMuPDF and split into overlapping chunks
-    annotated with source page numbers.
+    Extract page-by-page text using PyMuPDF. For scanned image-only pages with
+    little or no text layer, automatically run OCR (RapidOCR + Gemini Vision fallback).
+    Returns (page_count, pages, chunks, ocr_pages_count).
     """
+    settings = get_settings()
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
         page_count = doc.page_count
         pages: List[Dict[str, Any]] = []
         chunks: List[Dict[str, Any]] = []
         chunk_idx = 0
+        ocr_pages_count = 0
 
         for page_num in range(page_count):
             page = doc.load_page(page_num)
             raw_text = page.get_text("text") or ""
             cleaned = re.sub(r"\s+", " ", raw_text).strip()
+            used_ocr = False
+
+            if len(cleaned) < 20 and settings.OCR_ENABLED:
+                ocr_cleaned = _ocr_page_pixmap(page, dpi=settings.OCR_DPI)
+                if len(ocr_cleaned) > len(cleaned):
+                    cleaned = ocr_cleaned
+                    used_ocr = True
+                    ocr_pages_count += 1
+
             if not cleaned:
                 continue
-            pages.append({"page_number": page_num + 1, "text": cleaned})
+
+            pages.append(
+                {
+                    "page_number": page_num + 1,
+                    "text": cleaned,
+                    "ocr_used": used_ocr,
+                }
+            )
 
             start = 0
             while start < len(cleaned):
@@ -74,6 +142,7 @@ def extract_pdf_pages_and_chunks(
                             "chunk_index": chunk_idx,
                             "page_number": page_num + 1,
                             "text": chunk_text,
+                            "ocr_used": used_ocr,
                         }
                     )
                     chunk_idx += 1
@@ -83,7 +152,7 @@ def extract_pdf_pages_and_chunks(
     finally:
         doc.close()
 
-    return page_count, pages, chunks
+    return page_count, pages, chunks, ocr_pages_count
 
 
 def upload_pdf_to_firebase_storage(
@@ -123,7 +192,6 @@ def store_material_chunks(
     if not chunks:
         return 0
 
-    # Cap stored chunks to prevent unbounded document writes for huge textbooks
     capped_chunks = chunks[:250]
     texts = [c["text"] for c in capped_chunks]
     embeddings = embed_texts(texts)
@@ -142,6 +210,7 @@ def store_material_chunks(
             "chunk_index": chunk["chunk_index"],
             "page_number": chunk["page_number"],
             "text": chunk["text"],
+            "ocr_used": bool(chunk.get("ocr_used", False)),
         }
         if emb is not None:
             payload["embedding"] = emb

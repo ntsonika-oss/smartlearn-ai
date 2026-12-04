@@ -18,7 +18,7 @@ from app.api.routes import (
     tutor,
 )
 from app.core.config import get_settings
-from app.middleware.rate_limit import RequestSizeLimitMiddleware
+from app.middleware.rate_limit import RequestSizeLimitMiddleware, check_redis_health
 from app.services.gemini.client import AIServiceError, AIServiceUnavailableError
 
 logging.basicConfig(
@@ -85,8 +85,11 @@ def health_check():
         "status": "ok",
         "app": settings.APP_NAME,
         "environment": settings.APP_ENV,
-        "gemini_configured": settings.is_gemini_configured,
+        "firebase_configured": settings.is_firebase_configured,
         "firebase_project_id": settings.FIREBASE_PROJECT_ID,
+        "gemini_configured": settings.is_gemini_configured,
+        "redis_connected": check_redis_health(),
+        "ocr_enabled": settings.OCR_ENABLED,
     }
 
 

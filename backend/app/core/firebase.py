@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-from pathlib import Path
 from typing import Any, Dict, Optional
 
 import firebase_admin
@@ -35,20 +34,20 @@ def init_firebase() -> firebase_admin.App:
     if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
         info = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON)
         cred = credentials.Certificate(info)
-    elif settings.FIREBASE_SERVICE_ACCOUNT_PATH:
-        sa_path = Path(settings.FIREBASE_SERVICE_ACCOUNT_PATH)
-        if sa_path.exists():
-            cred = credentials.Certificate(str(sa_path))
-        else:
-            logger.warning(
-                "FIREBASE_SERVICE_ACCOUNT_PATH=%s does not exist; falling back to default credentials.",
-                sa_path,
-            )
+    else:
+        sa_path = settings.resolve_service_account_path()
+        if sa_path is not None:
+            if sa_path.exists():
+                cred = credentials.Certificate(str(sa_path))
+            else:
+                logger.warning(
+                    "FIREBASE_SERVICE_ACCOUNT_PATH=%s does not exist; falling back to default credentials.",
+                    sa_path,
+                )
 
     if cred is not None:
         _firebase_app = firebase_admin.initialize_app(cred, options or None)
     elif os.getenv("FIRESTORE_EMULATOR_HOST") or os.getenv("FIREBASE_AUTH_EMULATOR_HOST"):
-        # Firebase Emulator Suite works without service account credentials
         if "projectId" not in options:
             options["projectId"] = "smartlearn-ai-dev"
         _firebase_app = firebase_admin.initialize_app(options=options)

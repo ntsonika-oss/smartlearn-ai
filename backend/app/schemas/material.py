@@ -15,6 +15,7 @@ class StudyMaterialResponse(BaseModel):
     storage_path: str
     file_size_bytes: int
     page_count: int
+    ocr_pages_count: int = 0
     chunk_count: int
     has_summary: bool
     ai_summary: Optional[str] = None

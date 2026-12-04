@@ -1,54 +1,113 @@
-from collections import defaultdict, deque
-import threading
+import logging
 import time
-from typing import Deque, Dict
+from typing import Optional
+import uuid
 
 from fastapi import HTTPException, Request, status
+from fastapi.responses import JSONResponse
+import redis
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.config import get_settings
 
+logger = logging.getLogger(__name__)
 
-class SlidingWindowRateLimiter:
-    """Thread-safe in-memory per-key sliding window rate limiter for expensive endpoints."""
 
-    def __init__(self, max_requests: int, window_seconds: int = 60) -> None:
+class RedisSlidingWindowRateLimiter:
+    """
+    Redis-backed atomic sliding-window rate limiter using Sorted Sets (ZSET).
+    Supports horizontal scaling across multiple FastAPI workers.
+    """
+
+    def __init__(
+        self,
+        redis_client: redis.Redis,
+        max_requests: int,
+        window_seconds: int = 60,
+        key_prefix: str = "smartlearn:rl:ai:",
+    ) -> None:
+        self.redis = redis_client
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self._hits: Dict[str, Deque[float]] = defaultdict(deque)
-        self._lock = threading.Lock()
+        self.key_prefix = key_prefix
 
-    def check(self, key: str) -> None:
-        now = time.monotonic()
-        cutoff = now - self.window_seconds
-        with self._lock:
-            queue = self._hits[key]
-            while queue and queue[0] < cutoff:
-                queue.popleft()
-            if len(queue) >= self.max_requests:
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=(
-                        f"AI rate limit exceeded ({self.max_requests} requests per "
-                        f"{self.window_seconds}s). Please wait a moment and try again."
-                    ),
-                )
-            queue.append(now)
+    def check(self, subject_key: str) -> None:
+        now_ms = int(time.time() * 1000)
+        window_ms = self.window_seconds * 1000
+        cutoff_ms = now_ms - window_ms
+        redis_key = f"{self.key_prefix}{subject_key}"
+        member = f"{now_ms}:{uuid.uuid4().hex}"
+
+        pipe = self.redis.pipeline(transaction=True)
+        pipe.zremrangebyscore(redis_key, 0, cutoff_ms)
+        pipe.zcard(redis_key)
+        pipe.zadd(redis_key, {member: now_ms})
+        pipe.pexpire(redis_key, window_ms + 1000)
+        results = pipe.execute()
+
+        current_count = int(results[1])
+        if current_count >= self.max_requests:
+            # Roll back the member we just added since request is rejected
+            self.redis.zrem(redis_key, member)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"AI rate limit exceeded ({self.max_requests} requests per "
+                    f"{self.window_seconds}s). Please wait a moment and try again."
+                ),
+            )
 
 
-_ai_rate_limiter: SlidingWindowRateLimiter | None = None
+_redis_client: Optional[redis.Redis] = None
+
+
+def set_redis_client(client: Optional[redis.Redis]) -> None:
+    """Override the module Redis client (useful for unit/integration testing)."""
+    global _redis_client
+    _redis_client = client
+
+
+def get_redis_client() -> redis.Redis:
+    global _redis_client
+    if _redis_client is None:
+        settings = get_settings()
+        _redis_client = redis.Redis.from_url(
+            settings.REDIS_URL,
+            decode_responses=True,
+            socket_connect_timeout=1.5,
+            socket_timeout=1.5,
+        )
+    return _redis_client
+
+
+def check_redis_health() -> bool:
+    try:
+        return bool(get_redis_client().ping())
+    except Exception:
+        return False
 
 
 def enforce_ai_rate_limit(uid: str) -> None:
-    """Enforce per-student rate limiting on Gemini AI and PDF intelligence routes."""
-    global _ai_rate_limiter
+    """Enforce per-student Redis-backed rate limiting on Gemini AI & PDF intelligence endpoints."""
     settings = get_settings()
-    if _ai_rate_limiter is None or _ai_rate_limiter.max_requests != settings.RATE_LIMIT_AI_PER_MINUTE:
-        _ai_rate_limiter = SlidingWindowRateLimiter(
+    try:
+        limiter = RedisSlidingWindowRateLimiter(
+            redis_client=get_redis_client(),
             max_requests=settings.RATE_LIMIT_AI_PER_MINUTE,
             window_seconds=60,
         )
-    _ai_rate_limiter.check(uid)
+        limiter.check(uid)
+    except HTTPException:
+        raise
+    except redis.RedisError as exc:
+        if settings.RATE_LIMIT_FAIL_OPEN:
+            logger.warning("Redis unavailable for rate limiting (failing open): %s", exc)
+            return
+        logger.error("Redis unavailable for rate limiting (failing closed): %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rate limiter store (Redis) is temporarily unavailable.",
+        ) from exc
 
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
@@ -60,9 +119,11 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
         if content_length:
             try:
                 if int(content_length) > settings.max_request_bytes:
-                    raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail=f"Request body exceeds {settings.MAX_REQUEST_BODY_MB} MB limit.",
+                    return JSONResponse(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                        content={
+                            "detail": f"Request body exceeds {settings.MAX_REQUEST_BODY_MB} MB limit."
+                        },
                     )
             except ValueError:
                 pass

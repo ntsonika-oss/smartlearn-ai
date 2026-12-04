@@ -1,14 +1,18 @@
 from functools import lru_cache
+import os
+from pathlib import Path
 from typing import List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables and optional .env file."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(BACKEND_DIR / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -35,10 +39,17 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
 
-    # Security & upload limits
+    # Redis Rate Limiter
+    REDIS_URL: str = "redis://localhost:6379/0"
+    RATE_LIMIT_AI_PER_MINUTE: int = 20
+    RATE_LIMIT_FAIL_OPEN: bool = True
+
+    # PDF & OCR Settings
     MAX_UPLOAD_SIZE_MB: int = 15
     MAX_REQUEST_BODY_MB: int = 20
-    RATE_LIMIT_AI_PER_MINUTE: int = 20
+    OCR_ENABLED: bool = True
+    OCR_DPI: int = 200
+
     RETENTION_MODEL_BACKEND: str = "explainable_v1"
 
     @property
@@ -56,6 +67,28 @@ class Settings(BaseSettings):
     @property
     def is_gemini_configured(self) -> bool:
         return bool(self.GEMINI_API_KEY and not self.GEMINI_API_KEY.startswith("your-"))
+
+    def resolve_service_account_path(self) -> Optional[Path]:
+        if not self.FIREBASE_SERVICE_ACCOUNT_PATH:
+            return None
+        candidate = Path(self.FIREBASE_SERVICE_ACCOUNT_PATH)
+        if candidate.exists():
+            return candidate
+        backend_relative = BACKEND_DIR / self.FIREBASE_SERVICE_ACCOUNT_PATH
+        if backend_relative.exists():
+            return backend_relative
+        return candidate
+
+    @property
+    def is_firebase_configured(self) -> bool:
+        if self.FIREBASE_SERVICE_ACCOUNT_JSON:
+            return True
+        sa_path = self.resolve_service_account_path()
+        if sa_path and sa_path.exists():
+            return True
+        if os.getenv("FIRESTORE_EMULATOR_HOST") or os.getenv("FIREBASE_AUTH_EMULATOR_HOST"):
+            return True
+        return False
 
 
 @lru_cache

@@ -13,9 +13,9 @@ SmartLearn AI is a full-stack Generative AI educational platform designed to hel
 ## Technology Stack
 
 - **Frontend**: HTML5, CSS3, Vanilla JavaScript (ES6+ Modules), Chart.js, Lucide Icons, Fetch API, Firebase Web Authentication SDK
-- **Backend**: Python, FastAPI, Pydantic v2, Firebase Admin SDK, PyMuPDF (`pymupdf`), Google Gen AI SDK (`google-genai`)
+- **Backend**: Python, FastAPI, Pydantic v2, Firebase Admin SDK, PyMuPDF (`pymupdf`), RapidOCR (`rapidocr-onnxruntime`), Google Gen AI SDK (`google-genai`), Redis (`redis`)
 - **Cloud & Storage**: Firebase Authentication, Cloud Firestore, Firebase Cloud Storage
-- **Testing & DevOps**: Pytest, Docker, Docker Compose
+- **Testing & DevOps**: Pytest, FakeRedis, Docker, Docker Compose (Backend + Frontend + Redis)
 
 ## Project Structure
 

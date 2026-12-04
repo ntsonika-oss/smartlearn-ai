@@ -311,3 +311,25 @@ def embed_texts(texts: List[str]) -> List[Optional[List[float]]]:
     except Exception as exc:
         logger.warning("Gemini embedding call skipped/failed; falling back to lexical retrieval: %s", exc)
         return [None for _ in texts]
+
+
+def extract_text_from_image_with_gemini(image_bytes: bytes, mime_type: str = "image/png") -> str:
+    """Optional multimodal OCR fallback using Gemini Vision when local OCR extracts little text."""
+    settings = get_settings()
+    if not settings.is_gemini_configured or not image_bytes:
+        return ""
+    try:
+        client = _get_client()
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                "Transcribe all readable academic text, formulas, and headings from this scanned page verbatim. Return plain text only.",
+            ],
+            config=types.GenerateContentConfig(temperature=0.1),
+        )
+        return (response.text or "").strip()
+    except Exception as exc:
+        logger.warning("Gemini Vision OCR fallback skipped/failed: %s", exc)
+        return ""
+

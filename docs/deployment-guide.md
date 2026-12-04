@@ -20,7 +20,10 @@ SmartLearn AI is configured for split cloud deployment (recommended) or Docker C
    - `FIREBASE_SERVICE_ACCOUNT_JSON=<paste single-line JSON of service account>`
    - `GEMINI_API_KEY=<your-gemini-api-key>`
    - `GEMINI_MODEL=gemini-2.5-flash`
+   - `REDIS_URL=<managed-redis-url>`
    - `RATE_LIMIT_AI_PER_MINUTE=20`
+   - `RATE_LIMIT_FAIL_OPEN=false`
+   - `OCR_ENABLED=true`
 3. Verify `/health` returns `{"status": "ok", "gemini_configured": true}`.
 
 ## 2. Deploying Frontend to Vercel or Firebase Hosting

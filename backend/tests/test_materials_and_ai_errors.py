@@ -1,3 +1,6 @@
+import io
+
+from PIL import Image, ImageDraw
 import pymupdf
 
 from app.core.config import get_settings
@@ -8,6 +11,22 @@ def _build_sample_pdf_bytes(text_pages: list[str]) -> bytes:
     for page_text in text_pages:
         page = doc.new_page()
         page.insert_text((72, 72), page_text)
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    return pdf_bytes
+
+
+def _build_scanned_image_pdf_bytes(text: str) -> bytes:
+    """Create a true image-only PDF with zero embedded text layer to test OCR."""
+    img = Image.new("RGB", (900, 260), color=(255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.text((40, 80), text, fill=(0, 0, 0), font_size=36)
+    img_buf = io.BytesIO()
+    img.save(img_buf, format="PNG")
+
+    doc = pymupdf.open()
+    page = doc.new_page(width=900, height=260)
+    page.insert_image(page.rect, stream=img_buf.getvalue())
     pdf_bytes = doc.tobytes()
     doc.close()
     return pdf_bytes
@@ -97,3 +116,34 @@ def test_ai_service_error_when_gemini_key_missing(client, monkeypatch):
         json={"prompt": "Explain self-attention", "mode": "explain"},
     )
     assert tutor_resp.status_code == 503
+
+
+def test_scanned_image_only_pdf_ocr(client, monkeypatch):
+    sub = client.post("/api/v1/subjects", json={"name": "Digital Logic"}).json()
+
+    scanned_pdf = _build_scanned_image_pdf_bytes("KARNAUGH MAP BOOLEAN MINIMIZATION")
+    # Confirm there is no native text layer before OCR runs
+    doc = pymupdf.open(stream=scanned_pdf, filetype="pdf")
+    assert doc.load_page(0).get_text("text").strip() == ""
+    doc.close()
+
+    monkeypatch.setattr(
+        "app.api.routes.materials.upload_pdf_to_firebase_storage",
+        lambda uid, filename, _bytes: f"users/{uid}/materials/ocr_{filename}",
+    )
+    monkeypatch.setattr(
+        "app.services.pdf.processor.embed_texts",
+        lambda texts: [None for _ in texts],
+    )
+
+    up = client.post(
+        "/api/v1/materials/upload",
+        data={"subject_id": sub["id"], "title": "Scanned Lecture Notes"},
+        files={"file": ("scanned.pdf", scanned_pdf, "application/pdf")},
+    )
+    assert up.status_code == 201
+    mat = up.json()
+    assert mat["page_count"] == 1
+    assert mat["ocr_pages_count"] == 1
+    assert mat["chunk_count"] >= 1
+
