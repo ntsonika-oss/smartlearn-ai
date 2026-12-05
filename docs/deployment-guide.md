@@ -10,7 +10,7 @@ SmartLearn AI is configured for split cloud deployment (recommended) or Docker C
 
 ## 1. Deploying Backend to Render / Railway
 
-1. Connect your GitHub repository and set the root directory to `backend/` (using `backend/Dockerfile`).
+1. Connect your GitHub repository and set the root directory to `backend/` (using `backend/Dockerfile`, which automatically binds to `${PORT:-8000}`).
 2. Configure production environment variables in your host dashboard:
    - `APP_ENV=production`
    - `DEBUG=false`
@@ -20,16 +20,20 @@ SmartLearn AI is configured for split cloud deployment (recommended) or Docker C
    - `FIREBASE_SERVICE_ACCOUNT_JSON=<paste single-line JSON of service account>`
    - `GEMINI_API_KEY=<your-gemini-api-key>`
    - `GEMINI_MODEL=gemini-3.5-flash-lite`
+   - `GEMINI_EMBEDDING_MODEL=gemini-embedding-001`
    - `REDIS_URL=<managed-redis-url>`
    - `RATE_LIMIT_AI_PER_MINUTE=20`
    - `RATE_LIMIT_FAIL_OPEN=false`
+   - `STORAGE_FALLBACK_LOCAL=false` *(set `true` only if you have not enabled Firebase Storage Blaze bucket yet and accept ephemeral local disk for raw PDFs)*
    - `OCR_ENABLED=true`
-3. Verify `/health` returns `{"status": "ok", "gemini_configured": true}`.
+3. Verify `/health` returns `{"status": "ok", "firebase_configured": true, "gemini_configured": true, "redis_connected": true}`.
 
 ## 2. Deploying Frontend to Vercel or Firebase Hosting
 
-1. Update `frontend/js/config/env.js` (or inject `window.__SMARTLEARN_CONFIG__` during CI/CD) so `API_BASE_URL` points to your deployed FastAPI URL (e.g. `https://smartlearn-api.onrender.com/api/v1`).
-2. Add your production frontend domain to **Firebase Console > Authentication > Settings > Authorized domains**.
+1. Since `frontend/js/config/env.js` is gitignored, generate it at build time in CI/CD (or set `window.__SMARTLEARN_CONFIG__` / `<meta name="smartlearn-api-base-url">`):
+   - Set environment variables in your frontend host: `API_BASE_URL` (e.g. `https://smartlearn-api.onrender.com/api/v1`), `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_PROJECT_ID`, `FIREBASE_WEB_STORAGE_BUCKET`, `FIREBASE_WEB_MESSAGING_SENDER_ID`, `FIREBASE_WEB_APP_ID`.
+   - Build command (from repo root): `node scripts/generate-frontend-env.mjs --strict` with output directory `frontend`.
+2. Add your production frontend domain(s) to **Firebase Console > Authentication > Settings > Authorized domains**.
 3. Deploy the `frontend/` directory as static files.
 
 ## 3. Running Locally with Docker Compose

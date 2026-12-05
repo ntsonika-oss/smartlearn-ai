@@ -27,8 +27,15 @@ export async function getAppConfig() {
     }
   }
 
+  const metaApiUrl =
+    typeof document !== "undefined"
+      ? document.querySelector('meta[name="smartlearn-api-base-url"]')?.getAttribute("content")?.trim()
+      : "";
+
+  const rawApiBaseUrl = loaded?.API_BASE_URL || metaApiUrl || DEFAULT_CONFIG.API_BASE_URL;
+
   cachedConfig = {
-    API_BASE_URL: loaded?.API_BASE_URL || DEFAULT_CONFIG.API_BASE_URL,
+    API_BASE_URL: rawApiBaseUrl.replace(/\/+$/, ""),
     FIREBASE: {
       ...DEFAULT_CONFIG.FIREBASE,
       ...(loaded?.FIREBASE || {}),

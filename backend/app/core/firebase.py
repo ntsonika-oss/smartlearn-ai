@@ -35,6 +35,8 @@ def init_firebase() -> firebase_admin.App:
     cred = None
     if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
         info = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON)
+        if info.get("project_id") and "projectId" not in options:
+            options["projectId"] = info["project_id"]
         cred = credentials.Certificate(info)
     else:
         sa_path = settings.resolve_service_account_path()
