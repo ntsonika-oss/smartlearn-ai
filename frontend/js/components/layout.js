@@ -62,7 +62,6 @@ export async function initAppShell({ activePage, pageTitle }) {
 
   const shell = document.getElementById("app-shell");
   const mainSlot = document.getElementById("page-root");
-  const existingContent = mainSlot ? mainSlot.innerHTML : "";
 
   const collapsed = localStorage.getItem("smartlearn_sidebar_collapsed") === "true";
 
@@ -81,7 +80,7 @@ export async function initAppShell({ activePage, pageTitle }) {
       </div>
       <nav class="sidebar-nav">${navHtml}</nav>
     </aside>
-    <div class="main-wrapper">
+    <div class="main-wrapper" id="shell-main-wrapper">
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu">
@@ -111,9 +110,20 @@ export async function initAppShell({ activePage, pageTitle }) {
           </div>
         </div>
       </header>
-      <main class="page-content" id="page-root">${existingContent}</main>
     </div>
   `;
+
+  // Preserve the original #page-root element so any attached listeners stay intact
+  const mainWrapper = document.getElementById("shell-main-wrapper");
+  if (mainSlot && mainWrapper) {
+    mainSlot.className = "page-content";
+    mainWrapper.appendChild(mainSlot);
+  } else if (mainWrapper) {
+    const fallbackMain = document.createElement("main");
+    fallbackMain.className = "page-content";
+    fallbackMain.id = "page-root";
+    mainWrapper.appendChild(fallbackMain);
+  }
 
   // Wire sidebar collapse, mobile menu, and profile menu
   document.getElementById("sidebar-collapse-btn")?.addEventListener("click", () => {

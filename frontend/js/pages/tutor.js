@@ -109,74 +109,77 @@ function renderMessages(messages) {
   box.scrollTop = box.scrollHeight;
 }
 
-document.getElementById("new-chat-btn")?.addEventListener("click", () => {
-  activeConversationId = null;
-  renderConversationList();
-  renderMessages([]);
-});
-
-document.getElementById("clear-conv-btn")?.addEventListener("click", () => {
-  if (!activeConversationId) return;
-  confirmAction({
-    title: "Delete Conversation",
-    message: "Permanently clear this tutor conversation?",
-    confirmLabel: "Clear",
-    onConfirm: async () => {
-      await api.delete(`/tutor/conversations/${activeConversationId}`);
-      conversations = conversations.filter((c) => c.id !== activeConversationId);
-      activeConversationId = null;
-      renderConversationList();
-      renderMessages([]);
-      showToast("Conversation deleted.", "success");
-    },
-  });
-});
-
-document.getElementById("tutor-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = document.getElementById("tutor-input");
-  const prompt = input.value.trim();
-  if (prompt.length < 2) return showToast("Please enter a question or prompt.", "error");
-
-  const btn = document.getElementById("tutor-send-btn");
-  btn.disabled = true;
-
-  const box = document.getElementById("chat-messages");
-  const loadingBubble = document.createElement("div");
-  loadingBubble.className = "chat-bubble assistant";
-  loadingBubble.innerHTML = `<span class="spinner" style="width:14px;height:14px;vertical-align:middle;margin-right:6px;"></span> Thinking with Gemini AI...`;
-
-  const tempUser = document.createElement("div");
-  tempUser.className = "chat-bubble user";
-  tempUser.textContent = prompt;
-  if (box.querySelector(".empty-state")) box.innerHTML = "";
-  box.appendChild(tempUser);
-  box.appendChild(loadingBubble);
-  box.scrollTop = box.scrollHeight;
-  input.value = "";
-
-  try {
-    const conv = await api.post("/tutor/chat", {
-      prompt,
-      mode: document.getElementById("tutor-mode").value,
-      conversation_id: activeConversationId,
-      topic_id: document.getElementById("tutor-topic").value || null,
-      material_id: document.getElementById("tutor-material").value || null,
-    });
-    activeConversationId = conv.id;
-    conversations = await api.get("/tutor/conversations");
+function bindTutorEvents() {
+  document.getElementById("new-chat-btn")?.addEventListener("click", () => {
+    activeConversationId = null;
     renderConversationList();
-    renderMessages(conv.messages || []);
-  } catch (err) {
-    loadingBubble.remove();
-    showToast(err.message, "error");
-  } finally {
-    btn.disabled = false;
-  }
-});
+    renderMessages([]);
+  });
+
+  document.getElementById("clear-conv-btn")?.addEventListener("click", () => {
+    if (!activeConversationId) return;
+    confirmAction({
+      title: "Delete Conversation",
+      message: "Permanently clear this tutor conversation?",
+      confirmLabel: "Clear",
+      onConfirm: async () => {
+        await api.delete(`/tutor/conversations/${activeConversationId}`);
+        conversations = conversations.filter((c) => c.id !== activeConversationId);
+        activeConversationId = null;
+        renderConversationList();
+        renderMessages([]);
+        showToast("Conversation deleted.", "success");
+      },
+    });
+  });
+
+  document.getElementById("tutor-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("tutor-input");
+    const prompt = input.value.trim();
+    if (prompt.length < 2) return showToast("Please enter a question or prompt.", "error");
+
+    const btn = document.getElementById("tutor-send-btn");
+    btn.disabled = true;
+
+    const box = document.getElementById("chat-messages");
+    const loadingBubble = document.createElement("div");
+    loadingBubble.className = "chat-bubble assistant";
+    loadingBubble.innerHTML = `<span class="spinner" style="width:14px;height:14px;vertical-align:middle;margin-right:6px;"></span> Thinking with Gemini AI...`;
+
+    const tempUser = document.createElement("div");
+    tempUser.className = "chat-bubble user";
+    tempUser.textContent = prompt;
+    if (box.querySelector(".empty-state")) box.innerHTML = "";
+    box.appendChild(tempUser);
+    box.appendChild(loadingBubble);
+    box.scrollTop = box.scrollHeight;
+    input.value = "";
+
+    try {
+      const conv = await api.post("/tutor/chat", {
+        prompt,
+        mode: document.getElementById("tutor-mode").value,
+        conversation_id: activeConversationId,
+        topic_id: document.getElementById("tutor-topic").value || null,
+        material_id: document.getElementById("tutor-material").value || null,
+      });
+      activeConversationId = conv.id;
+      conversations = await api.get("/tutor/conversations");
+      renderConversationList();
+      renderMessages(conv.messages || []);
+    } catch (err) {
+      loadingBubble.remove();
+      showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
 (async () => {
   await initAppShell({ activePage: "tutor", pageTitle: "AI Learning Assistant" });
   renderIcons();
+  bindTutorEvents();
   await initTutor();
 })();

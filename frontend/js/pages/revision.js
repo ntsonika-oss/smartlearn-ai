@@ -23,6 +23,10 @@ async function loadPlan(includeAiTip = false) {
     if (planData.ai_strategy_tip) {
       tipBanner.textContent = `Gemini Strategy Tip: ${planData.ai_strategy_tip}`;
       tipBanner.classList.remove("hidden");
+    } else if (includeAiTip) {
+      tipBanner.textContent =
+        "No overdue or high-risk topics detected right now—keep following your upcoming spaced-repetition schedule.";
+      tipBanner.classList.remove("hidden");
     }
     renderPlan();
   } catch (err) {
@@ -280,10 +284,18 @@ function openRescheduleModal(taskId, currentDate) {
 
 (async () => {
   await initAppShell({ activePage: "revision", pageTitle: "Revision Planner" });
-  document.getElementById("sync-plan-btn")?.addEventListener("click", async () => {
-    await api.post("/revision/sync", {});
-    showToast("Revision schedule synchronized.", "success");
-    await loadPlan(false);
+  document.getElementById("sync-plan-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await api.post("/revision/sync", {});
+      showToast("Revision schedule synchronized.", "success");
+      await loadPlan(false);
+    } catch (err) {
+      showToast(err.message || "Failed to synchronize schedule.", "error");
+    } finally {
+      btn.disabled = false;
+    }
   });
   document.getElementById("ai-tip-btn")?.addEventListener("click", () => loadPlan(true));
   await loadPlan(false);

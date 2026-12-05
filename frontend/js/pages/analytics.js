@@ -217,7 +217,7 @@ function renderWeaknessList(items, emptyText) {
               : ""
           }
           ${
-            item.improvement_after_revision !== null
+            item.improvement_after_revision !== null && item.improvement_after_revision !== undefined
               ? `<div class="text-xs mt-1" style="color:var(--green-700)">Change after revision: ${item.improvement_after_revision >= 0 ? "+" : ""}${item.improvement_after_revision}%</div>`
               : ""
           }

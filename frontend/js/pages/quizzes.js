@@ -255,42 +255,45 @@ function renderQuizResults(result) {
   });
 }
 
-document.getElementById("quiz-config-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const topicId = document.getElementById("quiz-topic").value;
-  if (!topicId) return showToast("Please select a topic.", "error");
+function bindQuizForm() {
+  document.getElementById("quiz-config-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const topicId = document.getElementById("quiz-topic").value;
+    if (!topicId) return showToast("Please select a topic.", "error");
 
-  const focusRaw = document.getElementById("quiz-focus").value.trim();
-  const focusConcepts = focusRaw
-    ? focusRaw.split(",").map((s) => s.trim()).filter(Boolean)
-    : null;
+    const focusRaw = document.getElementById("quiz-focus").value.trim();
+    const focusConcepts = focusRaw
+      ? focusRaw.split(",").map((s) => s.trim()).filter(Boolean)
+      : null;
 
-  const btn = document.getElementById("generate-quiz-btn");
-  btn.disabled = true;
-  document.getElementById("quiz-workspace").innerHTML = renderLoadingState(
-    "Generating topic-specific MCQs with Google Gemini AI..."
-  );
+    const btn = document.getElementById("generate-quiz-btn");
+    btn.disabled = true;
+    document.getElementById("quiz-workspace").innerHTML = renderLoadingState(
+      "Generating topic-specific MCQs with Google Gemini AI..."
+    );
 
-  try {
-    activeQuiz = await api.post("/quizzes/generate", {
-      topic_id: topicId,
-      material_id: document.getElementById("quiz-material").value || null,
-      difficulty: document.getElementById("quiz-difficulty").value,
-      num_questions: Number(document.getElementById("quiz-count").value),
-      focus_concepts: focusConcepts,
-    });
-    selectedAnswers = {};
-    quizStartTime = Date.now();
-    renderActiveQuiz();
-  } catch (err) {
-    document.getElementById("quiz-workspace").innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
-  } finally {
-    btn.disabled = false;
-  }
-});
+    try {
+      activeQuiz = await api.post("/quizzes/generate", {
+        topic_id: topicId,
+        material_id: document.getElementById("quiz-material").value || null,
+        difficulty: document.getElementById("quiz-difficulty").value,
+        num_questions: Number(document.getElementById("quiz-count").value),
+        focus_concepts: focusConcepts,
+      });
+      selectedAnswers = {};
+      quizStartTime = Date.now();
+      renderActiveQuiz();
+    } catch (err) {
+      document.getElementById("quiz-workspace").innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
 (async () => {
   await initAppShell({ activePage: "quizzes", pageTitle: "AI Quiz Generator" });
   renderIcons();
+  bindQuizForm();
   await loadInitialData();
 })();

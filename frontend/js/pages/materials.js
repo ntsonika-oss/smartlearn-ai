@@ -181,6 +181,7 @@ function renderInspector(mat) {
 
   panel.querySelector("#summarize-mat-btn")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
+    const defaultLabel = mat.has_summary ? "Regenerate AI Summary" : "Generate AI Summary";
     btn.disabled = true;
     btn.textContent = "Summarizing...";
     try {
@@ -191,11 +192,12 @@ function renderInspector(mat) {
     } catch (err) {
       showToast(err.message, "error");
       btn.disabled = false;
-      btn.textContent = "Generate AI Summary";
+      btn.innerHTML = `<i data-lucide="sparkles" style="width:14px;height:14px"></i> ${defaultLabel}`;
+      renderIcons();
     }
   });
 
-  panel.querySelector("#mat-ask-btn")?.addEventListener("click", async () => {
+  const handleAsk = async () => {
     const q = panel.querySelector("#mat-ask-input").value.trim();
     if (q.length < 2) return showToast("Enter a question about this PDF.", "error");
     const out = panel.querySelector("#mat-qa-output");
@@ -218,51 +220,62 @@ function renderInspector(mat) {
     } catch (err) {
       out.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
     }
+  };
+
+  panel.querySelector("#mat-ask-btn")?.addEventListener("click", handleAsk);
+  panel.querySelector("#mat-ask-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleAsk();
+    }
   });
 
   renderIcons();
 }
 
-document.getElementById("upload-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const title = document.getElementById("mat-title").value.trim();
-  const subjectId = document.getElementById("mat-subject").value;
-  const topicId = document.getElementById("mat-topic").value;
-  const fileInput = document.getElementById("mat-file");
-  const file = fileInput.files?.[0];
+function bindUploadForm() {
+  document.getElementById("upload-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = document.getElementById("mat-title").value.trim();
+    const subjectId = document.getElementById("mat-subject").value;
+    const topicId = document.getElementById("mat-topic").value;
+    const fileInput = document.getElementById("mat-file");
+    const file = fileInput.files?.[0];
 
-  const titleErr = validateRequired(title, "Title");
-  if (titleErr) return showToast(titleErr, "error");
-  const fileErr = validatePdfFile(file, 15);
-  if (fileErr) return showToast(fileErr, "error");
+    const titleErr = validateRequired(title, "Title");
+    if (titleErr) return showToast(titleErr, "error");
+    const fileErr = validatePdfFile(file, 15);
+    if (fileErr) return showToast(fileErr, "error");
 
-  const formData = new FormData();
-  formData.append("subject_id", subjectId);
-  formData.append("title", title);
-  if (topicId) formData.append("topic_id", topicId);
-  formData.append("file", file);
+    const formData = new FormData();
+    formData.append("subject_id", subjectId);
+    formData.append("title", title);
+    if (topicId) formData.append("topic_id", topicId);
+    formData.append("file", file);
 
-  const btn = document.getElementById("upload-btn");
-  btn.disabled = true;
-  btn.textContent = "Uploading & Indexing...";
+    const btn = document.getElementById("upload-btn");
+    btn.disabled = true;
+    btn.textContent = "Uploading & Indexing...";
 
-  try {
-    const created = await api.post("/materials/upload", formData);
-    showToast("PDF uploaded to Firebase Storage and indexed!", "success");
-    document.getElementById("upload-form").reset();
-    selectedMaterialId = created.id;
-    await refreshMaterials();
-  } catch (err) {
-    showToast(err.message, "error");
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `<i data-lucide="upload" style="width:16px;height:16px"></i> Upload &amp; Extract Text`;
-    renderIcons();
-  }
-});
+    try {
+      const created = await api.post("/materials/upload", formData);
+      showToast("PDF uploaded and indexed!", "success");
+      document.getElementById("upload-form").reset();
+      selectedMaterialId = created.id;
+      await refreshMaterials();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="upload" style="width:16px;height:16px"></i> Upload &amp; Extract Text`;
+      renderIcons();
+    }
+  });
+}
 
 (async () => {
   await initAppShell({ activePage: "materials", pageTitle: "Study Materials" });
   renderIcons();
+  bindUploadForm();
   await refreshMaterials();
 })();
