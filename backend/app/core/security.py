@@ -49,19 +49,22 @@ def get_current_user(
     token = credentials.credentials.strip()
     try:
         decoded: Dict[str, Any] = verify_firebase_id_token(token)
-    except firebase_auth.ExpiredIdTokenError:
+    except firebase_auth.ExpiredIdTokenError as exc:
+        logger.info("Expired Firebase ID token rejected: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Firebase ID token has expired. Please sign in again.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    except firebase_auth.RevokedIdTokenError:
+    except firebase_auth.RevokedIdTokenError as exc:
+        logger.warning("Revoked Firebase ID token rejected: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Firebase ID token has been revoked.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    except firebase_auth.InvalidIdTokenError:
+    except firebase_auth.InvalidIdTokenError as exc:
+        logger.warning("Invalid Firebase ID token rejected: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Firebase ID token.",

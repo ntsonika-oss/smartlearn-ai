@@ -187,6 +187,7 @@ async function loadDashboard() {
 }
 
 (async () => {
-  await initAppShell({ activePage: "dashboard", pageTitle: "Dashboard" });
+  const shell = await initAppShell({ activePage: "dashboard", pageTitle: "Dashboard" });
+  if (!shell) return;
   await loadDashboard();
 })();

@@ -120,6 +120,7 @@ async function loadSettings() {
 }
 
 (async () => {
-  await initAppShell({ activePage: "settings", pageTitle: "Profile and Settings" });
+  const shell = await initAppShell({ activePage: "settings", pageTitle: "Profile and Settings" });
+  if (!shell) return;
   await loadSettings();
 })();

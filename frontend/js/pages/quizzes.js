@@ -292,7 +292,8 @@ function bindQuizForm() {
 }
 
 (async () => {
-  await initAppShell({ activePage: "quizzes", pageTitle: "AI Quiz Generator" });
+  const shell = await initAppShell({ activePage: "quizzes", pageTitle: "AI Quiz Generator" });
+  if (!shell) return;
   renderIcons();
   bindQuizForm();
   await loadInitialData();

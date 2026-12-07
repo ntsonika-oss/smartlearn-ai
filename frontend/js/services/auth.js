@@ -18,26 +18,37 @@ export async function initFirebaseClient() {
   if (!isFirebaseConfigValid(config)) {
     return { configured: false, auth: null, config };
   }
-  const app = getApps().length ? getApps()[0] : initializeApp(config.FIREBASE);
-  firebaseAuthInstance = getAuth(app);
+  if (!firebaseAuthInstance) {
+    const app = getApps().length ? getApps()[0] : initializeApp(config.FIREBASE);
+    firebaseAuthInstance = getAuth(app);
+  }
   return { configured: true, auth: firebaseAuthInstance, config };
 }
 
 export async function getIdToken(forceRefresh = false) {
   const { configured, auth } = await initFirebaseClient();
-  if (!configured || !auth || !auth.currentUser) {
+  if (!configured || !auth) {
+    return null;
+  }
+  if (typeof auth.authStateReady === "function") {
+    await auth.authStateReady();
+  }
+  if (!auth.currentUser) {
     return null;
   }
   return auth.currentUser.getIdToken(forceRefresh);
 }
 
-export function waitForAuthState() {
-  return new Promise(async (resolve) => {
-    const { configured, auth } = await initFirebaseClient();
-    if (!configured || !auth) {
-      resolve({ configured: false, user: null });
-      return;
-    }
+export async function waitForAuthState() {
+  const { configured, auth } = await initFirebaseClient();
+  if (!configured || !auth) {
+    return { configured: false, user: null };
+  }
+  if (typeof auth.authStateReady === "function") {
+    await auth.authStateReady();
+    return { configured: true, user: auth.currentUser };
+  }
+  return new Promise((resolve) => {
     const unsub = onAuthStateChanged(auth, (user) => {
       unsub();
       resolve({ configured: true, user });

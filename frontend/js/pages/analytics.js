@@ -230,7 +230,8 @@ function renderWeaknessList(items, emptyText) {
 }
 
 (async () => {
-  await initAppShell({ activePage: "analytics", pageTitle: "Performance Analytics" });
+  const shell = await initAppShell({ activePage: "analytics", pageTitle: "Performance Analytics" });
+  if (!shell) return;
   const filter = document.getElementById("analytics-days");
   filter?.addEventListener("change", () => loadAnalytics(Number(filter.value)));
   await loadAnalytics(14);

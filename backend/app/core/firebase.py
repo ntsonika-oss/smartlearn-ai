@@ -83,4 +83,8 @@ def get_storage_bucket():
 def verify_firebase_id_token(id_token: str) -> Dict[str, Any]:
     """Verify a Firebase ID token and return decoded claims."""
     init_firebase()
-    return firebase_auth.verify_id_token(id_token, check_revoked=False)
+    return firebase_auth.verify_id_token(
+        id_token,
+        check_revoked=False,
+        clock_skew_seconds=10,
+    )

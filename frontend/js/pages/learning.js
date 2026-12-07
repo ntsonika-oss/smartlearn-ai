@@ -509,7 +509,8 @@ function openStudySessionModal(preselectedTopicId = "") {
 }
 
 (async () => {
-  await initAppShell({ activePage: "learning", pageTitle: "My Learning" });
+  const shell = await initAppShell({ activePage: "learning", pageTitle: "My Learning" });
+  if (!shell) return;
   document.getElementById("add-subject-btn")?.addEventListener("click", () => openSubjectModal(null));
   document.getElementById("add-topic-btn")?.addEventListener("click", () => openTopicModal(null));
   document.getElementById("log-session-btn")?.addEventListener("click", () => openStudySessionModal(""));

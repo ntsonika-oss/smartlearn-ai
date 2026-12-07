@@ -178,7 +178,8 @@ function bindTutorEvents() {
 }
 
 (async () => {
-  await initAppShell({ activePage: "tutor", pageTitle: "AI Learning Assistant" });
+  const shell = await initAppShell({ activePage: "tutor", pageTitle: "AI Learning Assistant" });
+  if (!shell) return;
   renderIcons();
   bindTutorEvents();
   await initTutor();

@@ -1,10 +1,10 @@
 import { getAppConfig } from "../config/firebase-config.js";
 import { getIdToken } from "./auth.js";
 
-async function request(path, options = {}, retryOn401 = true) {
+async function request(path, options = {}, retryOn401 = true, forceRefreshToken = false) {
   const config = await getAppConfig();
   const baseUrl = config.API_BASE_URL.replace(/\/$/, "");
-  const token = await getIdToken(false);
+  const token = await getIdToken(forceRefreshToken);
 
   const headers = new Headers(options.headers || {});
   if (token) {
@@ -27,8 +27,7 @@ async function request(path, options = {}, retryOn401 = true) {
   if (response.status === 401 && retryOn401) {
     const freshToken = await getIdToken(true);
     if (freshToken) {
-      headers.set("Authorization", `Bearer ${freshToken}`);
-      return request(path, { ...options, headers }, false);
+      return request(path, options, false, false);
     }
   }
 

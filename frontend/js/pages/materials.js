@@ -274,7 +274,8 @@ function bindUploadForm() {
 }
 
 (async () => {
-  await initAppShell({ activePage: "materials", pageTitle: "Study Materials" });
+  const shell = await initAppShell({ activePage: "materials", pageTitle: "Study Materials" });
+  if (!shell) return;
   renderIcons();
   bindUploadForm();
   await refreshMaterials();

@@ -283,7 +283,8 @@ function openRescheduleModal(taskId, currentDate) {
 }
 
 (async () => {
-  await initAppShell({ activePage: "revision", pageTitle: "Revision Planner" });
+  const shell = await initAppShell({ activePage: "revision", pageTitle: "Revision Planner" });
+  if (!shell) return;
   document.getElementById("sync-plan-btn")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;

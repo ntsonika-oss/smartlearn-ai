@@ -217,7 +217,8 @@ function renderDetailPanel(pred) {
 }
 
 (async () => {
-  await initAppShell({ activePage: "memory-map", pageTitle: "Knowledge Memory Map" });
+  const shell = await initAppShell({ activePage: "memory-map", pageTitle: "Knowledge Memory Map" });
+  if (!shell) return;
   document.getElementById("recalculate-btn")?.addEventListener("click", async () => {
     await loadRetention(true);
     showToast("Retention predictions updated in Firestore.", "success");
