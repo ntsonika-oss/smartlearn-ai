@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: smartlearn-ai-api
+    name: smartlearn-ai-77581-api
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
