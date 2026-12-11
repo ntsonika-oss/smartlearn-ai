@@ -25,6 +25,12 @@ def test_cors_origin_list_normalizes_trailing_slashes():
     ]
 
 
+def test_default_cors_includes_firebase_hosting_origins():
+    cfg = Settings(_env_file=None)
+    assert "https://smartlearn-ai-77581.web.app" in cfg.cors_origin_list
+    assert "https://smartlearn-ai-77581.firebaseapp.com" in cfg.cors_origin_list
+
+
 def test_multi_user_registration_dashboard_and_ai_isolation(client, active_user_holder, monkeypatch):
     monkeypatch.setattr(
         "app.api.routes.materials.upload_pdf_to_storage",

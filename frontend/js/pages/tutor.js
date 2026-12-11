@@ -133,6 +133,13 @@ function bindTutorEvents() {
     });
   });
 
+  document.getElementById("tutor-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById("tutor-form")?.requestSubmit();
+    }
+  });
+
   document.getElementById("tutor-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = document.getElementById("tutor-input");

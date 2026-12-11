@@ -85,8 +85,9 @@ async function loadSettings() {
       const btn = document.getElementById("save-profile-btn");
       btn.disabled = true;
       try {
+        const nextName = document.getElementById("prof-name").value.trim();
         await api.patch("/auth/me", {
-          full_name: document.getElementById("prof-name").value.trim(),
+          full_name: nextName,
           institution: document.getElementById("prof-institution").value.trim() || null,
           major: document.getElementById("prof-major").value.trim() || null,
           semester: document.getElementById("prof-semester").value.trim() || null,
@@ -94,6 +95,22 @@ async function loadSettings() {
           preferred_difficulty: document.getElementById("prof-diff").value,
           learning_goal: document.getElementById("prof-learning-goal").value.trim() || null,
         });
+        if (nextName) {
+          const nameEl = document.getElementById("topbar-user-name");
+          const ddNameEl = document.getElementById("dropdown-user-name");
+          const avatarEl = document.getElementById("topbar-avatar");
+          if (nameEl) nameEl.textContent = nextName;
+          if (ddNameEl) ddNameEl.textContent = nextName;
+          if (avatarEl) {
+            avatarEl.textContent = nextName
+              .split(" ")
+              .filter(Boolean)
+              .map((p) => p[0])
+              .join("")
+              .toUpperCase()
+              .slice(0, 2) || "S";
+          }
+        }
         showToast("Profile updated in Firestore.", "success");
       } catch (err) {
         showToast(err.message, "error");

@@ -60,6 +60,8 @@ export function renderLoadingState(message = "Loading...") {
   `;
 }
 
+let activeModalEscHandler = null;
+
 export function openModal({ title, bodyHtml, footerHtml = "" }) {
   closeModal();
   const backdrop = document.createElement("div");
@@ -82,11 +84,19 @@ export function openModal({ title, bodyHtml, footerHtml = "" }) {
   backdrop.addEventListener("click", (e) => {
     if (e.target === backdrop) closeModal();
   });
+  activeModalEscHandler = (e) => {
+    if (e.key === "Escape") closeModal();
+  };
+  document.addEventListener("keydown", activeModalEscHandler);
   renderIcons();
   return backdrop;
 }
 
 export function closeModal() {
+  if (activeModalEscHandler) {
+    document.removeEventListener("keydown", activeModalEscHandler);
+    activeModalEscHandler = null;
+  }
   const existing = document.getElementById("active-modal-backdrop");
   if (existing) existing.remove();
 }

@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: smartlearn-ai-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: SmartLearn AI
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: API_V1_PREFIX
+        value: /api/v1
+      - key: CORS_ORIGINS
+        value: https://smartlearn-ai-77581.web.app,https://smartlearn-ai-77581.firebaseapp.com
+      - key: FIREBASE_PROJECT_ID
+        value: smartlearn-ai-77581
+      - key: FIREBASE_STORAGE_BUCKET
+        value: smartlearn-ai-77581.firebasestorage.app
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_MAX_RETRIES
+        value: "3"
+      - key: GEMINI_RETRY_BASE_DELAY
+        value: "1.0"
+      - key: RATE_LIMIT_AI_PER_MINUTE
+        value: "20"
+      - key: RATE_LIMIT_FAIL_OPEN
+        value: "true"
+      - key: STORAGE_FALLBACK_LOCAL
+        value: "true"
+      - key: LOCAL_STORAGE_DIR
+        value: ./uploads
+      - key: OCR_ENABLED
+        value: "true"
+      - key: OCR_DPI
+        value: "200"
+      - key: RETENTION_MODEL_BACKEND
+        value: explainable_v1

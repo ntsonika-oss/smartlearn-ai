@@ -33,7 +33,8 @@ SmartLearn AI is configured for split cloud deployment (recommended) or Docker C
 1. Since `frontend/js/config/env.js` is gitignored, generate it at build time in CI/CD (or set `window.__SMARTLEARN_CONFIG__` / `<meta name="smartlearn-api-base-url">`):
    - Set environment variables in your frontend host: `API_BASE_URL` (e.g. `https://smartlearn-api.onrender.com/api/v1`), `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_AUTH_DOMAIN`, `FIREBASE_WEB_PROJECT_ID`, `FIREBASE_WEB_STORAGE_BUCKET`, `FIREBASE_WEB_MESSAGING_SENDER_ID`, `FIREBASE_WEB_APP_ID`.
    - Build command (from repo root): `node scripts/generate-frontend-env.mjs --strict` with output directory `frontend`.
-2. Add your production frontend domain(s) to **Firebase Console > Authentication > Settings > Authorized domains**.
+   - **If deploying via Firebase Hosting CLI from your local machine**: back up your local `frontend/js/config/env.js`, run `node scripts/generate-frontend-env.mjs --strict` with the production `API_BASE_URL` (so `127.0.0.1` / `localhost` is never uploaded), run `firebase deploy --only hosting,firestore:rules,firestore:indexes`, then restore your local `env.js` for local dev.
+2. Add your production frontend domain(s) to **Firebase Console > Authentication > Settings > Authorized domains** (`*.web.app` and `*.firebaseapp.com` are authorized automatically for Firebase Hosting).
 3. Deploy the `frontend/` directory as static files.
 
 ## 3. Running Locally with Docker Compose

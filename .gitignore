@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 frontend/js/config/env.js
+frontend/js/config/*.bak.js
+.firebase/
 firebase-service-account.json
 *serviceAccount*.json
 *service-account*.json

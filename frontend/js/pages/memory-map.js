@@ -41,8 +41,10 @@ async function loadRetention(recalculate = false) {
     }
 
     renderMemoryMap();
+    return true;
   } catch (err) {
     root.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+    return false;
   }
 }
 
@@ -219,9 +221,17 @@ function renderDetailPanel(pred) {
 (async () => {
   const shell = await initAppShell({ activePage: "memory-map", pageTitle: "Knowledge Memory Map" });
   if (!shell) return;
-  document.getElementById("recalculate-btn")?.addEventListener("click", async () => {
-    await loadRetention(true);
-    showToast("Retention predictions updated in Firestore.", "success");
+  document.getElementById("recalculate-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const ok = await loadRetention(true);
+      if (ok) {
+        showToast("Retention predictions updated in Firestore.", "success");
+      }
+    } finally {
+      btn.disabled = false;
+    }
   });
   await loadRetention(false);
 })();

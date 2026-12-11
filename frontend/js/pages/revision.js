@@ -271,6 +271,8 @@ function openRescheduleModal(taskId, currentDate) {
   modal.querySelector("#resched-save")?.addEventListener("click", async () => {
     const newDate = modal.querySelector("#resched-date").value;
     if (!newDate) return showToast("Please pick a valid date.", "error");
+    const btn = modal.querySelector("#resched-save");
+    btn.disabled = true;
     try {
       await api.post(`/revision/tasks/${taskId}/reschedule`, { new_date: newDate });
       showToast("Task rescheduled.", "success");
@@ -278,6 +280,7 @@ function openRescheduleModal(taskId, currentDate) {
       await loadPlan(false);
     } catch (err) {
       showToast(err.message, "error");
+      btn.disabled = false;
     }
   });
 }
@@ -298,6 +301,14 @@ function openRescheduleModal(taskId, currentDate) {
       btn.disabled = false;
     }
   });
-  document.getElementById("ai-tip-btn")?.addEventListener("click", () => loadPlan(true));
+  document.getElementById("ai-tip-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await loadPlan(true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
   await loadPlan(false);
 })();

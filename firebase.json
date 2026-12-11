@@ -10,9 +10,24 @@
     "public": "frontend",
     "ignore": [
       "firebase.json",
+      "Dockerfile",
       "**/.*",
       "**/node_modules/**",
       "js/config/env.example.js"
+    ],
+    "headers": [
+      {
+        "source": "**/*.html",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "js/config/env.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      }
     ]
   }
 }

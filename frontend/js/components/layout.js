@@ -159,8 +159,18 @@ export async function initAppShell({ activePage, pageTitle }) {
     if (profile?.full_name) {
       const nameEl = document.getElementById("topbar-user-name");
       const ddNameEl = document.getElementById("dropdown-user-name");
+      const avatarEl = document.getElementById("topbar-avatar");
       if (nameEl) nameEl.textContent = profile.full_name;
       if (ddNameEl) ddNameEl.textContent = profile.full_name;
+      if (avatarEl) {
+        avatarEl.textContent = profile.full_name
+          .split(" ")
+          .filter(Boolean)
+          .map((p) => p[0])
+          .join("")
+          .toUpperCase()
+          .slice(0, 2) || "S";
+      }
     }
     return { firebaseUser, profile };
   } catch {

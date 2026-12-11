@@ -89,6 +89,7 @@ function renderSubjects() {
   strip.querySelectorAll(".delete-subject-btn").forEach((btn) =>
     btn.addEventListener("click", () => {
       const s = subjects.find((item) => item.id === btn.dataset.id);
+      if (!s) return;
       confirmAction({
         title: "Delete Subject",
         message: `Delete "${s.name}" and all topics under it? This cannot be undone.`,
@@ -192,6 +193,7 @@ function renderTopics() {
   container.querySelectorAll(".delete-topic-btn").forEach((btn) =>
     btn.addEventListener("click", () => {
       const t = topics.find((item) => item.id === btn.dataset.id);
+      if (!t) return;
       confirmAction({
         title: "Delete Topic",
         message: `Delete "${t.title}"?`,
@@ -330,6 +332,8 @@ function openChapterModal(subjectId) {
   modal.querySelector("#chap-save")?.addEventListener("click", async () => {
     const name = modal.querySelector("#chap-name").value.trim();
     if (!name) return showToast("Enter a chapter name.", "error");
+    const btn = modal.querySelector("#chap-save");
+    btn.disabled = true;
     try {
       await api.post(`/subjects/${subjectId}/chapters`, { chapter_name: name });
       showToast("Chapter added.", "success");
@@ -337,6 +341,7 @@ function openChapterModal(subjectId) {
       await refreshData();
     } catch (err) {
       showToast(err.message, "error");
+      btn.disabled = false;
     }
   });
 }
