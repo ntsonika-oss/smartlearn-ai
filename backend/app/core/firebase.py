@@ -34,7 +34,7 @@ def init_firebase() -> firebase_admin.App:
 
     cred = None
     if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
-        info = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON)
+        info = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON.strip(), strict=False)
         if isinstance(info.get("private_key"), str) and "\\n" in info["private_key"]:
             info["private_key"] = info["private_key"].replace("\\n", "\n")
         if info.get("project_id") and "projectId" not in options:

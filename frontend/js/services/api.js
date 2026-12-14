@@ -1,10 +1,17 @@
 import { getAppConfig } from "../config/firebase-config.js";
 import { getIdToken } from "./auth.js";
 
-async function request(path, options = {}, retryOn401 = true, forceRefreshToken = false) {
+async function request(
+  path,
+  options = {},
+  retryOn401 = true,
+  forceRefreshToken = false,
+  retryOnColdStart = true
+) {
   const config = await getAppConfig();
   const baseUrl = config.API_BASE_URL.replace(/\/$/, "");
   const token = await getIdToken(forceRefreshToken);
+  const method = (options.method || "GET").toUpperCase();
 
   const headers = new Headers(options.headers || {});
   if (token) {
@@ -21,13 +28,24 @@ async function request(path, options = {}, retryOn401 = true, forceRefreshToken 
       headers,
     });
   } catch {
-    throw new Error("Unable to reach the SmartLearn AI backend server. Ensure FastAPI is running.");
+    if (retryOnColdStart && method === "GET") {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return request(path, options, retryOn401, forceRefreshToken, false);
+    }
+    throw new Error(
+      "Unable to reach the SmartLearn AI backend server. If the server is waking up from idle sleep, please wait 30 seconds and refresh."
+    );
+  }
+
+  if ((response.status === 502 || response.status === 504) && retryOnColdStart && method === "GET") {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    return request(path, options, retryOn401, forceRefreshToken, false);
   }
 
   if (response.status === 401 && retryOn401) {
     const freshToken = await getIdToken(true);
     if (freshToken) {
-      return request(path, options, false, false);
+      return request(path, options, false, false, false);
     }
   }
 
