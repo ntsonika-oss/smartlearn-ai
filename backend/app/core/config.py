@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # Firebase configuration
     FIREBASE_SERVICE_ACCOUNT_PATH: Optional[str] = None
     FIREBASE_SERVICE_ACCOUNT_JSON: Optional[str] = None
+    FIREBASE_SERVICE_ACCOUNT: Optional[str] = None
     FIREBASE_PROJECT_ID: Optional[str] = None
     FIREBASE_STORAGE_BUCKET: Optional[str] = None
 
@@ -97,8 +98,12 @@ class Settings(BaseSettings):
         return resolved.resolve()
 
     @property
+    def service_account_json_str(self) -> Optional[str]:
+        return self.FIREBASE_SERVICE_ACCOUNT_JSON or self.FIREBASE_SERVICE_ACCOUNT
+
+    @property
     def is_firebase_configured(self) -> bool:
-        if self.FIREBASE_SERVICE_ACCOUNT_JSON:
+        if self.service_account_json_str:
             return True
         sa_path = self.resolve_service_account_path()
         if sa_path and sa_path.exists():

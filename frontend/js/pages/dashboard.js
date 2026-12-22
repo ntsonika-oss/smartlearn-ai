@@ -70,6 +70,21 @@ async function loadDashboard() {
         </div>
       </section>
 
+      <section class="card mb-4">
+        <div class="card-header">
+          <h2>Quick Study Workspace</h2>
+          <span class="text-xs text-muted">Jump straight into any SmartLearn AI module</span>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <a href="./learning.html" class="btn btn-secondary btn-sm"><i data-lucide="book-open" style="width:14px;height:14px"></i> Subjects &amp; Study Sessions</a>
+          <a href="./memory-map.html" class="btn btn-secondary btn-sm"><i data-lucide="brain-circuit" style="width:14px;height:14px"></i> Knowledge Memory Map</a>
+          <a href="./revision.html" class="btn btn-secondary btn-sm"><i data-lucide="calendar-clock" style="width:14px;height:14px"></i> Revision Planner</a>
+          <a href="./materials.html" class="btn btn-secondary btn-sm"><i data-lucide="file-text" style="width:14px;height:14px"></i> PDF Reader &amp; Notes</a>
+          <a href="./tutor.html" class="btn btn-secondary btn-sm"><i data-lucide="bot" style="width:14px;height:14px"></i> AI Tutor</a>
+          <a href="./analytics.html" class="btn btn-secondary btn-sm"><i data-lucide="bar-chart-3" style="width:14px;height:14px"></i> Analytics</a>
+        </div>
+      </section>
+
       <section class="grid-sidebar-split">
         <div class="card">
           <div class="card-header">
@@ -182,7 +197,16 @@ async function loadDashboard() {
       options: { scales: { y: { beginAtZero: true, max: 100 } } },
     });
   } catch (err) {
-    container.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+    container.innerHTML = `
+      <div class="card">
+        <div class="alert alert-danger mb-3">${escapeHtml(err.message)}</div>
+        <button type="button" class="btn btn-primary btn-sm" id="dash-retry-btn">
+          <i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Retry Connection
+        </button>
+      </div>
+    `;
+    renderIcons();
+    document.getElementById("dash-retry-btn")?.addEventListener("click", loadDashboard);
   }
 }
 

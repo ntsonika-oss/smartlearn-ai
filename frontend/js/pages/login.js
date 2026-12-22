@@ -57,7 +57,11 @@ document.getElementById("login-form")?.addEventListener("submit", async (e) => {
 
   try {
     await loginWithEmail(email, password);
-    await api.post("/auth/sync", {});
+    try {
+      await api.post("/auth/sync", {});
+    } catch {
+      // Dashboard shell calls /auth/me with cold-start retries if backend is waking up
+    }
     window.location.href = "./dashboard.html";
   } catch (err) {
     showError(mapFirebaseAuthError(err));

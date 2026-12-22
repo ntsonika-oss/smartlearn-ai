@@ -6,7 +6,7 @@ async function request(
   options = {},
   retryOn401 = true,
   forceRefreshToken = false,
-  retryOnColdStart = true
+  coldStartAttemptsLeft = 2
 ) {
   const config = await getAppConfig();
   const baseUrl = config.API_BASE_URL.replace(/\/$/, "");
@@ -28,24 +28,26 @@ async function request(
       headers,
     });
   } catch {
-    if (retryOnColdStart && method === "GET") {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-      return request(path, options, retryOn401, forceRefreshToken, false);
+    if (coldStartAttemptsLeft > 0 && method === "GET") {
+      const delay = coldStartAttemptsLeft === 2 ? 3500 : 6500;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return request(path, options, retryOn401, forceRefreshToken, coldStartAttemptsLeft - 1);
     }
     throw new Error(
-      "Unable to reach the SmartLearn AI backend server. If the server is waking up from idle sleep, please wait 30 seconds and refresh."
+      "Unable to reach the SmartLearn AI backend server. If the server is waking up from idle sleep, please wait 30 seconds and retry."
     );
   }
 
-  if ((response.status === 502 || response.status === 504) && retryOnColdStart && method === "GET") {
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    return request(path, options, retryOn401, forceRefreshToken, false);
+  if ((response.status === 502 || response.status === 504) && coldStartAttemptsLeft > 0 && method === "GET") {
+    const delay = coldStartAttemptsLeft === 2 ? 3500 : 6500;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    return request(path, options, retryOn401, forceRefreshToken, coldStartAttemptsLeft - 1);
   }
 
   if (response.status === 401 && retryOn401) {
     const freshToken = await getIdToken(true);
     if (freshToken) {
-      return request(path, options, false, false, false);
+      return request(path, options, false, false, 0);
     }
   }
 

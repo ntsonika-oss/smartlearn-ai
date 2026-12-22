@@ -31,6 +31,12 @@ def test_default_cors_includes_firebase_hosting_origins():
     assert "https://smartlearn-ai-77581.firebaseapp.com" in cfg.cors_origin_list
 
 
+def test_firebase_service_account_alias_supported():
+    cfg = Settings(_env_file=None, FIREBASE_SERVICE_ACCOUNT='{"project_id":"demo-proj"}')
+    assert cfg.service_account_json_str == '{"project_id":"demo-proj"}'
+    assert cfg.is_firebase_configured is True
+
+
 def test_multi_user_registration_dashboard_and_ai_isolation(client, active_user_holder, monkeypatch):
     monkeypatch.setattr(
         "app.api.routes.materials.upload_pdf_to_storage",

@@ -33,8 +33,9 @@ def init_firebase() -> firebase_admin.App:
         options["storageBucket"] = settings.FIREBASE_STORAGE_BUCKET
 
     cred = None
-    if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
-        info = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON.strip(), strict=False)
+    raw_sa_json = settings.service_account_json_str
+    if raw_sa_json:
+        info = json.loads(raw_sa_json.strip(), strict=False)
         if isinstance(info.get("private_key"), str) and "\\n" in info["private_key"]:
             info["private_key"] = info["private_key"].replace("\\n", "\n")
         if info.get("project_id") and "projectId" not in options:

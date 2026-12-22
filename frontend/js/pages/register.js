@@ -51,12 +51,21 @@ document.getElementById("register-form")?.addEventListener("submit", async (e) =
 
   try {
     await registerWithEmail({ email, password, fullName });
-    await api.post("/auth/sync", {
+    const profilePayload = {
       full_name: fullName.trim(),
       major: major.trim() || null,
       semester: semester.trim() || null,
       institution: institution.trim() || null,
-    });
+    };
+    try {
+      await api.post("/auth/sync", profilePayload);
+    } catch {
+      try {
+        sessionStorage.setItem("smartlearn_pending_profile", JSON.stringify(profilePayload));
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
     window.location.href = "./dashboard.html";
   } catch (err) {
     showError(mapFirebaseAuthError(err));

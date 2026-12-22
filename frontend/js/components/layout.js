@@ -155,7 +155,24 @@ export async function initAppShell({ activePage, pageTitle }) {
 
   // Best-effort profile sync with backend so Firestore user doc always exists
   try {
-    const profile = await api.get("/auth/me");
+    let pendingProfile = null;
+    try {
+      const rawPending = sessionStorage.getItem("smartlearn_pending_profile");
+      if (rawPending) pendingProfile = JSON.parse(rawPending);
+    } catch {
+      pendingProfile = null;
+    }
+
+    const profile = pendingProfile
+      ? await api.post("/auth/sync", pendingProfile)
+      : await api.get("/auth/me");
+    if (pendingProfile) {
+      try {
+        sessionStorage.removeItem("smartlearn_pending_profile");
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
     if (profile?.full_name) {
       const nameEl = document.getElementById("topbar-user-name");
       const ddNameEl = document.getElementById("dropdown-user-name");
