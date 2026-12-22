@@ -47,6 +47,19 @@ class MaterialExplainRequest(BaseModel):
     concept: str = Field(min_length=2, max_length=500)
 
 
+class MaterialPageText(BaseModel):
+    page_number: int
+    text: str
+    ocr_used: bool = False
+
+
+class MaterialPagesResponse(BaseModel):
+    material_id: str
+    title: str
+    page_count: int
+    pages: List[MaterialPageText]
+
+
 TutorMode = Literal[
     "explain",
     "ask",

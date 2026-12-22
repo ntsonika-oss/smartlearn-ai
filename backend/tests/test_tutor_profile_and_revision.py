@@ -93,6 +93,11 @@ def test_tutor_materials_summarize_and_revision_reschedule(client, monkeypatch):
     assert summ.json()["has_summary"] is True
     assert "Summary of Fourier Notes" in summ.json()["ai_summary"]
 
+    pages_resp = client.get(f"/api/v1/materials/{mat['id']}/pages")
+    assert pages_resp.status_code == 200
+    assert pages_resp.json()["page_count"] == 1
+    assert "Fourier Transform" in pages_resp.json()["pages"][0]["text"]
+
     explain = client.post(
         f"/api/v1/materials/{mat['id']}/explain",
         json={"concept": "Frequency spectrum"},

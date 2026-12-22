@@ -143,6 +143,9 @@ function renderInspector(mat) {
         <button type="button" class="btn btn-primary btn-sm" id="summarize-mat-btn">
           <i data-lucide="sparkles" style="width:14px;height:14px"></i> ${mat.has_summary ? "Regenerate AI Summary" : "Generate AI Summary"}
         </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="read-pages-btn">
+          <i data-lucide="book-open" style="width:14px;height:14px"></i> Read Extracted Pages
+        </button>
         ${
           mat.topic_id
             ? `<a href="./quizzes.html?topic_id=${encodeURIComponent(mat.topic_id)}&material_id=${encodeURIComponent(mat.id)}" class="btn btn-secondary btn-sm">Generate MCQs</a>`
@@ -150,6 +153,8 @@ function renderInspector(mat) {
         }
       </div>
     </div>
+
+    <div id="mat-reader-section" class="mb-4 hidden"></div>
 
     <div id="mat-summary-section" class="mb-4">
       ${
@@ -169,11 +174,12 @@ function renderInspector(mat) {
     </div>
 
     <div style="border-top:1px solid var(--border-color);padding-top:1rem;">
-      <h3>Ask Questions About This Document</h3>
+      <h3>Ask or Explain Concepts From This Document</h3>
       <p class="text-xs text-muted mt-1 mb-2">Uses PyMuPDF chunk retrieval + Gemini with page citations.</p>
-      <div class="flex gap-2 mb-3">
-        <input class="form-input" id="mat-ask-input" placeholder="e.g. Explain the algorithm complexity on slide 5..." />
+      <div class="flex gap-2 mb-3 flex-wrap">
+        <input class="form-input" id="mat-ask-input" style="flex:1;min-width:180px;" placeholder="Ask a question or enter a concept to explain..." />
         <button type="button" class="btn btn-accent" id="mat-ask-btn">Ask</button>
+        <button type="button" class="btn btn-secondary" id="mat-explain-btn">Explain Concept</button>
       </div>
       <div id="mat-qa-output"></div>
     </div>
@@ -197,13 +203,66 @@ function renderInspector(mat) {
     }
   });
 
-  const handleAsk = async () => {
+  panel.querySelector("#read-pages-btn")?.addEventListener("click", async (e) => {
+    const readerEl = panel.querySelector("#mat-reader-section");
+    if (!readerEl.classList.contains("hidden")) {
+      readerEl.classList.add("hidden");
+      e.currentTarget.innerHTML = `<i data-lucide="book-open" style="width:14px;height:14px"></i> Read Extracted Pages`;
+      renderIcons();
+      return;
+    }
+    readerEl.classList.remove("hidden");
+    readerEl.innerHTML = renderLoadingState("Loading extracted PDF pages...");
+    try {
+      const docData = await api.get(`/materials/${mat.id}/pages`);
+      if (!docData.pages.length) {
+        readerEl.innerHTML = `<p class="text-xs text-muted">No extracted pages stored for this material.</p>`;
+      } else {
+        readerEl.innerHTML = `
+          <div style="background:var(--bg-page);border:1px solid var(--border-color);border-radius:8px;padding:0.85rem;max-height:320px;overflow-y:auto;">
+            <div class="flex items-center justify-between mb-2">
+              <h3>Document Reader (${docData.pages.length} page(s))</h3>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.75rem;">
+              ${docData.pages
+                .map(
+                  (pg) => `
+                  <div style="background:#fff;border:1px solid var(--border-color);border-radius:6px;padding:0.65rem;">
+                    <div class="flex items-center justify-between mb-1">
+                      <strong class="text-xs">Page ${pg.page_number}</strong>
+                      ${pg.ocr_used ? `<span class="badge badge-violet">OCR</span>` : ""}
+                    </div>
+                    <p class="text-xs text-secondary" style="white-space:pre-wrap;line-height:1.55;">${escapeHtml(pg.text)}</p>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      }
+      e.currentTarget.innerHTML = `<i data-lucide="eye-off" style="width:14px;height:14px"></i> Hide Reader`;
+      renderIcons();
+    } catch (err) {
+      readerEl.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  const runMaterialQuery = async (mode) => {
     const q = panel.querySelector("#mat-ask-input").value.trim();
-    if (q.length < 2) return showToast("Enter a question about this PDF.", "error");
+    if (q.length < 2) {
+      return showToast(
+        mode === "explain" ? "Enter a concept name to explain." : "Enter a question about this PDF.",
+        "error"
+      );
+    }
     const out = panel.querySelector("#mat-qa-output");
     out.innerHTML = renderLoadingState("Retrieving relevant chunks and generating grounded answer...");
     try {
-      const res = await api.post(`/materials/${mat.id}/ask`, { question: q });
+      const res =
+        mode === "explain"
+          ? await api.post(`/materials/${mat.id}/explain`, { concept: q })
+          : await api.post(`/materials/${mat.id}/ask`, { question: q });
       out.innerHTML = `
         <div style="background:var(--blue-50);border:1px solid var(--blue-100);border-radius:8px;padding:0.85rem;">
           <div class="text-sm" style="white-space:pre-wrap;">${escapeHtml(res.answer)}</div>
@@ -222,11 +281,12 @@ function renderInspector(mat) {
     }
   };
 
-  panel.querySelector("#mat-ask-btn")?.addEventListener("click", handleAsk);
+  panel.querySelector("#mat-ask-btn")?.addEventListener("click", () => runMaterialQuery("ask"));
+  panel.querySelector("#mat-explain-btn")?.addEventListener("click", () => runMaterialQuery("explain"));
   panel.querySelector("#mat-ask-input")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      handleAsk();
+      runMaterialQuery("ask");
     }
   });
 

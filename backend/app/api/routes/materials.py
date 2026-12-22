@@ -9,6 +9,8 @@ from app.schemas.material import (
     MaterialAskRequest,
     MaterialAskResponse,
     MaterialExplainRequest,
+    MaterialPagesResponse,
+    MaterialPageText,
     RetrievedSourceRef,
     StudyMaterialResponse,
 )
@@ -150,6 +152,63 @@ async def upload_material(
     mat_doc["chunk_count"] = stored_count
 
     return _to_material_response(mat_doc, subject.get("name", "General"), topic_title)
+
+
+@router.get("/{material_id}/pages", response_model=MaterialPagesResponse)
+def get_material_pages(
+    material_id: str,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    material = get_owned_doc(db, current_user.uid, "study_materials", material_id)
+    if not material:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Material not found.")
+
+    chunks_col = (
+        user_subcollection(db, current_user.uid, "study_materials")
+        .document(material_id)
+        .collection("chunks")
+    )
+    chunks = sorted(
+        [s.to_dict() or {} for s in chunks_col.stream()],
+        key=lambda c: int(c.get("chunk_index", 0)),
+    )
+
+    pages_map: dict[int, dict] = {}
+    for ch in chunks:
+        pnum = int(ch.get("page_number", 1))
+        entry = pages_map.setdefault(pnum, {"parts": [], "ocr_used": False})
+        txt = str(ch.get("text", "")).strip()
+        if txt:
+            if not entry["parts"]:
+                entry["parts"].append(txt)
+            else:
+                prev = entry["parts"][-1]
+                # Deduplicate 150-char chunk overlap when reconstructing page text
+                overlap = 0
+                max_ol = min(len(prev), len(txt), 180)
+                for k in range(max_ol, 15, -1):
+                    if prev.endswith(txt[:k]):
+                        overlap = k
+                        break
+                entry["parts"].append(txt[overlap:] if overlap else f" {txt}")
+        if ch.get("ocr_used"):
+            entry["ocr_used"] = True
+
+    pages = [
+        MaterialPageText(
+            page_number=pnum,
+            text="".join(info["parts"]).strip(),
+            ocr_used=info["ocr_used"],
+        )
+        for pnum, info in sorted(pages_map.items())
+    ]
+    return MaterialPagesResponse(
+        material_id=material_id,
+        title=material.get("title", "Study Material"),
+        page_count=int(material.get("page_count", len(pages))),
+        pages=pages,
+    )
 
 
 @router.post("/{material_id}/summarize", response_model=StudyMaterialResponse)
