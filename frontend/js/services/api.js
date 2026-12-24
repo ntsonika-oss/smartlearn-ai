@@ -1,12 +1,19 @@
 import { getAppConfig } from "../config/firebase-config.js";
 import { getIdToken } from "./auth.js";
 
+const COLD_START_DELAYS_MS = [10000, 8000, 5000, 3000];
+
+async function waitForColdStartRetry(attemptsLeft) {
+  const delay = COLD_START_DELAYS_MS[attemptsLeft - 1] ?? 5000;
+  await new Promise((resolve) => setTimeout(resolve, delay));
+}
+
 async function request(
   path,
   options = {},
   retryOn401 = true,
   forceRefreshToken = false,
-  coldStartAttemptsLeft = 2
+  coldStartAttemptsLeft = COLD_START_DELAYS_MS.length
 ) {
   const config = await getAppConfig();
   const baseUrl = config.API_BASE_URL.replace(/\/$/, "");
@@ -29,8 +36,7 @@ async function request(
     });
   } catch {
     if (coldStartAttemptsLeft > 0 && method === "GET") {
-      const delay = coldStartAttemptsLeft === 2 ? 3500 : 6500;
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      await waitForColdStartRetry(coldStartAttemptsLeft);
       return request(path, options, retryOn401, forceRefreshToken, coldStartAttemptsLeft - 1);
     }
     throw new Error(
@@ -39,8 +45,7 @@ async function request(
   }
 
   if ((response.status === 502 || response.status === 504) && coldStartAttemptsLeft > 0 && method === "GET") {
-    const delay = coldStartAttemptsLeft === 2 ? 3500 : 6500;
-    await new Promise((resolve) => setTimeout(resolve, delay));
+    await waitForColdStartRetry(coldStartAttemptsLeft);
     return request(path, options, retryOn401, forceRefreshToken, coldStartAttemptsLeft - 1);
   }
 
