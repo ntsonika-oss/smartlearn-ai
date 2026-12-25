@@ -162,7 +162,7 @@ async function loadDashboard() {
     const assignCount = counts.assignment ?? 0;
 
     const welcomeBannerHtml = `
-      <section class="card mb-4" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);color:#fff;border:none;">
+      <section class="card hero-banner-ece mb-4">
         <div class="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div class="text-xs" style="opacity:0.9;letter-spacing:0.04em;text-transform:uppercase;font-weight:600;">
@@ -238,17 +238,24 @@ async function loadDashboard() {
     const examReminderHtml = `
       <section class="card mb-4">
         <div class="card-header">
-          <h2>Upcoming Examination &amp; Revision Reminders</h2>
+          <h2>Exam Reminders, Backlog Prep &amp; Lab Learning</h2>
           <a href="./revision.html" class="text-xs">Open Revision Planner</a>
         </div>
-        <div class="flex items-center justify-between flex-wrap gap-3">
-          <div class="text-sm">
-            <strong>${data.upcoming_revision_count}</strong> revision task(s) due this week •
-            <strong>${data.high_risk_count}</strong> high-risk topic(s) need priority review before exams.
+        <div class="grid-3" style="gap:0.85rem;">
+          <div style="padding:0.85rem;border:1px solid var(--border-color);border-radius:10px;background:var(--blue-50);">
+            <div style="font-weight:600;font-size:0.88rem;color:var(--navy-900);">Revision &amp; High-Risk Topics</div>
+            <div class="text-xs text-secondary mt-1"><strong>${data.upcoming_revision_count}</strong> due this week • <strong>${data.high_risk_count}</strong> high-risk topic(s)</div>
+            <a href="./revision.html" class="btn btn-secondary btn-sm mt-2">Review Plan</a>
           </div>
-          <div class="flex gap-2">
-            <a href="./revision.html" class="btn btn-secondary btn-sm">Review Plan</a>
-            <a href="./quizzes.html" class="btn btn-primary btn-sm">Practice MCQs</a>
+          <div style="padding:0.85rem;border:1px solid var(--border-color);border-radius:10px;background:var(--amber-50);">
+            <div style="font-weight:600;font-size:0.88rem;color:var(--amber-700);">Backlog Preparation Hub</div>
+            <div class="text-xs text-secondary mt-1">High-weightage topics, repeated PYQs &amp; guided AI strategy</div>
+            <a href="./tutor.html?preset=backlog" class="btn btn-secondary btn-sm mt-2">Start Backlog Plan</a>
+          </div>
+          <div style="padding:0.85rem;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-subtle);">
+            <div style="font-weight:600;font-size:0.88rem;color:var(--navy-900);">Practical &amp; Lab Resources</div>
+            <div class="text-xs text-secondary mt-1">BECL504 Digital Communication Lab experiments &amp; viva prep</div>
+            <a href="./tutor.html?subject=Digital%20Communication%20Lab&code=BECL504&preset=explain" class="btn btn-secondary btn-sm mt-2">Lab Viva Tutor</a>
           </div>
         </div>
       </section>
@@ -301,7 +308,7 @@ async function loadDashboard() {
               const pct = s.topics_total > 0 ? Math.round((s.topics_completed / s.topics_total) * 100) : 0;
               const tutorUrl = `./tutor.html?subject=${encodeURIComponent(s.subject_name)}&code=${encodeURIComponent(s.subject_code || "")}`;
               return `
-                <div class="card" style="padding:1rem;border-top:3px solid ${escapeHtml(s.color || "#1d4ed8")};">
+                <div class="card subject-card-ece" style="border-top:3px solid ${escapeHtml(s.color || "#1d4ed8")};">
                   <div class="flex items-center justify-between gap-2">
                     <div style="font-weight:600;font-size:0.94rem;">${escapeHtml(s.subject_name)}</div>
                     ${s.subject_code ? `<span class="badge badge-info">${escapeHtml(s.subject_code)}</span>` : ""}

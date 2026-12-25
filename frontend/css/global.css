@@ -110,12 +110,15 @@ h3 {
 }
 
 .btn-primary {
-  background-color: var(--navy-900);
+  background: linear-gradient(135deg, var(--navy-900) 0%, #1d4ed8 100%);
   color: #ffffff;
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.22);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--navy-800);
+  background: linear-gradient(135deg, var(--navy-950) 0%, #1e40af 100%);
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3);
+  transform: translateY(-1px);
 }
 
 .btn-accent {
