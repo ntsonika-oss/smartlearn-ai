@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import (
+    academic,
     analytics,
     auth,
     dashboard,
@@ -119,3 +120,4 @@ app.include_router(quizzes.router, prefix=prefix)
 app.include_router(tutor.router, prefix=prefix)
 app.include_router(materials.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
+app.include_router(academic.router, prefix=prefix)

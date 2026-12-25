@@ -38,11 +38,20 @@ function showSuccess(msg) {
   }
 })();
 
+document.getElementById("toggle-password-btn")?.addEventListener("click", (e) => {
+  const input = document.getElementById("login-password");
+  if (!input) return;
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  e.currentTarget.textContent = show ? "Hide" : "Show";
+  e.currentTarget.setAttribute("aria-label", show ? "Hide password" : "Show password");
+});
+
 document.getElementById("login-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   errorEl.classList.add("hidden");
 
-  const email = document.getElementById("login-email").value;
+  const email = document.getElementById("login-email").value.trim();
   const password = document.getElementById("login-password").value;
 
   if (!isValidEmail(email)) {

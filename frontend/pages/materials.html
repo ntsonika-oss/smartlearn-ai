@@ -62,10 +62,71 @@
           <p class="text-muted text-sm">Select an uploaded PDF to view summaries, generate quizzes, or ask page-cited questions.</p>
         </aside>
       </div>
+
+      <section class="card mt-4" id="resources-section">
+        <div class="card-header">
+          <div>
+            <h2>PYQs, Important Questions &amp; Assignments</h2>
+            <p class="text-muted text-xs mt-1">Organize previous year question papers, important exam questions, assignments, and external notes per subject.</p>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <select class="form-select" id="res-filter-subject" style="min-width:160px;">
+              <option value="">All Subjects</option>
+            </select>
+            <select class="form-select" id="res-filter-category" style="min-width:160px;">
+              <option value="">All Categories</option>
+              <option value="notes">Notes / Links</option>
+              <option value="pyq">Previous Year Papers</option>
+              <option value="important_questions">Important Questions</option>
+              <option value="assignment">Assignments</option>
+            </select>
+          </div>
+        </div>
+        <form id="resource-form" class="mb-4">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="res-subject">Subject</label>
+              <select class="form-select" id="res-subject" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="res-category">Category</label>
+              <select class="form-select" id="res-category" required>
+                <option value="pyq">Previous Year Question Paper</option>
+                <option value="important_questions">Important Questions</option>
+                <option value="assignment">Assignment</option>
+                <option value="notes">Notes / Reference Link</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="res-title">Title</label>
+              <input class="form-input" id="res-title" placeholder="e.g. 2024 End-Sem Paper / Assignment 1" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="res-year">Exam Year / Due Date (Optional)</label>
+              <input class="form-input" id="res-year" placeholder="e.g. 2024 or 2026-12-30" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="res-url">External Link (Optional https://...)</label>
+              <input class="form-input" id="res-url" type="url" placeholder="https://drive.google.com/..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="res-desc">Notes / Questions (Optional)</label>
+              <input class="form-input" id="res-desc" placeholder="Key questions or submission details" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" id="res-submit-btn">Save Resource</button>
+        </form>
+        <div id="resources-list"></div>
+      </section>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
   <script type="module" src="../js/pages/materials.js"></script>
+  <script type="module" src="../js/pages/academic-resources.js"></script>
 </body>
 </html>

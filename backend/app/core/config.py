@@ -58,6 +58,17 @@ class Settings(BaseSettings):
     OCR_DPI: int = 200
 
     RETENTION_MODEL_BACKEND: str = "explainable_v1"
+    ACADEMIC_YEAR: Optional[str] = None
+
+    @property
+    def current_academic_year(self) -> str:
+        if self.ACADEMIC_YEAR and self.ACADEMIC_YEAR.strip():
+            return self.ACADEMIC_YEAR.strip()
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        start_year = now.year if now.month >= 6 else now.year - 1
+        return f"{start_year}-{str(start_year + 1)[-2:]}"
 
     @property
     def cors_origin_list(self) -> List[str]:

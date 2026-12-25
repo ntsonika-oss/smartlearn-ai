@@ -105,7 +105,8 @@ export async function logoutUser(redirectPath = "./login.html") {
 export function mapFirebaseAuthError(error) {
   const code = error?.code || "";
   const map = {
-    "auth/invalid-credential": "Invalid email or password.",
+    "auth/invalid-credential":
+      "Invalid email or password. Please double-check your spelling, click 'Create a student account' if you are new, or use 'Forgot password?' to reset it.",
     "auth/user-not-found": "No account found with this email.",
     "auth/wrong-password": "Incorrect password.",
     "auth/email-already-in-use": "An account with this email already exists.",

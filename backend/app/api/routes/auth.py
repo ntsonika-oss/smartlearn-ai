@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
+from app.core.config import get_settings
 from app.core.security import AuthenticatedUser, get_current_user, get_db
 from app.schemas.auth import (
     ProfileSyncRequest,
@@ -14,6 +15,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication & Profile"])
 
 
 def _to_profile_response(data: dict, user: AuthenticatedUser) -> UserProfileResponse:
+    settings = get_settings()
     return UserProfileResponse(
         uid=user.uid,
         email=data.get("email") or user.email,
@@ -21,6 +23,7 @@ def _to_profile_response(data: dict, user: AuthenticatedUser) -> UserProfileResp
         institution=data.get("institution"),
         major=data.get("major"),
         semester=data.get("semester"),
+        academic_year=data.get("academic_year") or settings.current_academic_year,
         learning_goal=data.get("learning_goal"),
         daily_study_goal_minutes=int(data.get("daily_study_goal_minutes", 60)),
         preferred_difficulty=data.get("preferred_difficulty", "medium"),
@@ -44,6 +47,7 @@ def sync_profile(
             "institution": payload.institution,
             "major": payload.major,
             "semester": payload.semester,
+            "academic_year": payload.academic_year or get_settings().current_academic_year,
         },
     )
     return _to_profile_response(profile, current_user)

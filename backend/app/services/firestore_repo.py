@@ -75,6 +75,7 @@ def ensure_user_profile(
         "institution": (extra or {}).get("institution"),
         "major": (extra or {}).get("major"),
         "semester": (extra or {}).get("semester"),
+        "academic_year": (extra or {}).get("academic_year"),
         "learning_goal": None,
         "daily_study_goal_minutes": 60,
         "preferred_difficulty": "medium",

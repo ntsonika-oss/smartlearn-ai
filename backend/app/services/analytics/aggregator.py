@@ -4,15 +4,19 @@ from typing import Any, Dict, List, Optional
 
 from google.cloud.firestore_v1 import Client as FirestoreClient
 
+from app.core.config import get_settings
 from app.schemas.analytics import (
     AnalyticsResponse,
+    AttendanceSubjectSummary,
+    AttendanceSummary,
     DashboardResponse,
+    DashboardStudentProfile,
     QuizTrendPoint,
     SubjectScorePoint,
     TopicPerformancePoint,
     WeeklyActivityPoint,
 )
-from app.services.firestore_repo import list_docs, parse_date, parse_dt
+from app.services.firestore_repo import list_docs, parse_date, parse_dt, user_doc
 from app.services.retention.service import compute_all_retention
 from app.services.weakness.analyzer import analyze_weaknesses
 
@@ -124,6 +128,7 @@ def _build_subject_and_topic_stats(
             SubjectScorePoint(
                 subject_id=sid,
                 subject_name=s.get("name", "Subject"),
+                subject_code=s.get("code"),
                 color=s.get("color", "#1e3a8a"),
                 average_quiz_score=round(sum(sub_scores) / len(sub_scores), 1) if sub_scores else None,
                 average_retention_score=round(sum(sub_ret) / len(sub_ret), 1) if sub_ret else None,
@@ -242,6 +247,74 @@ def build_dashboard_data(db: FirestoreClient, uid: str) -> DashboardResponse:
     activity_events.sort(key=lambda item: item[0], reverse=True)
     recent_activity = [item[1] for item in activity_events[:8]]
 
+    # Profile summary (uses stored values + configured academic year)
+    settings = get_settings()
+    profile_snap = user_doc(db, uid).get()
+    profile_data = (profile_snap.to_dict() or {}) if getattr(profile_snap, "exists", False) else {}
+    student_profile = DashboardStudentProfile(
+        full_name=profile_data.get("full_name") or "Student",
+        email=profile_data.get("email") or "",
+        major=profile_data.get("major"),
+        semester=profile_data.get("semester"),
+        academic_year=profile_data.get("academic_year") or settings.current_academic_year,
+        institution=profile_data.get("institution"),
+    )
+
+    # Attendance summary per subject
+    attendance_docs = list_docs(db, uid, "attendance")
+    att_map = {a["id"]: a for a in attendance_docs}
+    att_items: List[AttendanceSubjectSummary] = []
+    total_attended = 0
+    total_classes = 0
+    low_attendance_count = 0
+    for s in subjects:
+        rec = att_map.get(s["id"], {})
+        attended = int(rec.get("classes_attended", 0))
+        total = int(rec.get("classes_total", 0))
+        target = float(rec.get("target_percent", 75.0))
+        pct = round((attended / total) * 100.0, 1) if total > 0 else 0.0
+        total_attended += attended
+        total_classes += total
+        if total == 0:
+            att_status = "no_data"
+        elif pct >= target:
+            att_status = "safe"
+        else:
+            att_status = "warning"
+            low_attendance_count += 1
+        att_items.append(
+            AttendanceSubjectSummary(
+                subject_id=s["id"],
+                subject_name=s.get("name", "Subject"),
+                subject_code=s.get("code"),
+                classes_attended=attended,
+                classes_total=total,
+                percentage=pct,
+                target_percent=target,
+                status=att_status,
+            )
+        )
+    attendance_summary = AttendanceSummary(
+        overall_percentage=round((total_attended / total_classes) * 100.0, 1) if total_classes > 0 else None,
+        total_attended=total_attended,
+        total_classes=total_classes,
+        low_attendance_count=low_attendance_count,
+        subjects=att_items,
+    )
+
+    # Study materials & academic resource counts
+    materials_docs = list_docs(db, uid, "materials")
+    academic_resources = list_docs(db, uid, "academic_resources")
+    resource_counts: Dict[str, int] = {
+        "notes": len(materials_docs),
+        "pyq": 0,
+        "important_questions": 0,
+        "assignment": 0,
+    }
+    for res in academic_resources:
+        cat = res.get("category", "notes")
+        resource_counts[cat] = resource_counts.get(cat, 0) + 1
+
     return DashboardResponse(
         total_subjects=len(subjects),
         total_topics=total_topics,
@@ -259,6 +332,10 @@ def build_dashboard_data(db: FirestoreClient, uid: str) -> DashboardResponse:
         recent_quizzes=list(reversed(recent_quizzes)),
         weekly_activity=weekly,
         recent_activity=recent_activity,
+        student_profile=student_profile,
+        attendance_summary=attendance_summary,
+        resource_counts=resource_counts,
+        materials_count=len(materials_docs),
     )
 
 

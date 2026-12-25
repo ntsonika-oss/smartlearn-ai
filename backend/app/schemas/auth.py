@@ -9,6 +9,7 @@ class ProfileSyncRequest(BaseModel):
     institution: Optional[str] = Field(default=None, max_length=160)
     major: Optional[str] = Field(default=None, max_length=120)
     semester: Optional[str] = Field(default=None, max_length=40)
+    academic_year: Optional[str] = Field(default=None, max_length=20)
 
 
 class UserProfileUpdateRequest(BaseModel):
@@ -16,6 +17,7 @@ class UserProfileUpdateRequest(BaseModel):
     institution: Optional[str] = Field(default=None, max_length=160)
     major: Optional[str] = Field(default=None, max_length=120)
     semester: Optional[str] = Field(default=None, max_length=40)
+    academic_year: Optional[str] = Field(default=None, max_length=20)
     learning_goal: Optional[str] = Field(default=None, max_length=300)
     daily_study_goal_minutes: Optional[int] = Field(default=None, ge=15, le=720)
     preferred_difficulty: Optional[Literal["easy", "medium", "hard"]] = None
@@ -28,6 +30,7 @@ class UserProfileResponse(BaseModel):
     institution: Optional[str] = None
     major: Optional[str] = None
     semester: Optional[str] = None
+    academic_year: Optional[str] = None
     learning_goal: Optional[str] = None
     daily_study_goal_minutes: int = 60
     preferred_difficulty: str = "medium"

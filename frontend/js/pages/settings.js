@@ -38,14 +38,18 @@ async function loadSettings() {
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label" for="prof-semester">Semester</label>
-                <input class="form-input" id="prof-semester" value="${escapeHtml(profile.semester || "")}" />
+                <input class="form-input" id="prof-semester" value="${escapeHtml(profile.semester || "")}" placeholder="5th Semester" />
               </div>
+              <div class="form-group">
+                <label class="form-label" for="prof-academic-year">Academic Year</label>
+                <input class="form-input" id="prof-academic-year" value="${escapeHtml(profile.academic_year || "")}" placeholder="e.g. 2026-27" />
+              </div>
+            </div>
+            <div class="form-row">
               <div class="form-group">
                 <label class="form-label" for="prof-goal-mins">Daily Study Goal (minutes)</label>
                 <input class="form-input" id="prof-goal-mins" type="number" min="15" max="720" value="${profile.daily_study_goal_minutes}" />
               </div>
-            </div>
-            <div class="form-row">
               <div class="form-group">
                 <label class="form-label" for="prof-diff">Preferred Quiz Difficulty</label>
                 <select class="form-select" id="prof-diff">
@@ -54,10 +58,10 @@ async function loadSettings() {
                   <option value="hard" ${profile.preferred_difficulty === "hard" ? "selected" : ""}>Hard</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="prof-learning-goal">Learning Goal</label>
-                <input class="form-input" id="prof-learning-goal" value="${escapeHtml(profile.learning_goal || "")}" placeholder="e.g. Ace semester exams" />
-              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="prof-learning-goal">Learning Goal</label>
+              <input class="form-input" id="prof-learning-goal" value="${escapeHtml(profile.learning_goal || "")}" placeholder="e.g. Ace semester exams" />
             </div>
             <button type="submit" class="btn btn-primary" id="save-profile-btn">Save Changes</button>
           </form>
@@ -91,6 +95,7 @@ async function loadSettings() {
           institution: document.getElementById("prof-institution").value.trim() || null,
           major: document.getElementById("prof-major").value.trim() || null,
           semester: document.getElementById("prof-semester").value.trim() || null,
+          academic_year: document.getElementById("prof-academic-year").value.trim() || null,
           daily_study_goal_minutes: Number(document.getElementById("prof-goal-mins").value) || 60,
           preferred_difficulty: document.getElementById("prof-diff").value,
           learning_goal: document.getElementById("prof-learning-goal").value.trim() || null,

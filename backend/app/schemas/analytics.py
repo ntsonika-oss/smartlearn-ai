@@ -14,6 +14,7 @@ class WeeklyActivityPoint(BaseModel):
 class SubjectScorePoint(BaseModel):
     subject_id: str
     subject_name: str
+    subject_code: Optional[str] = None
     color: str
     average_quiz_score: Optional[float] = None
     average_retention_score: Optional[float] = None
@@ -80,6 +81,34 @@ class AnalyticsResponse(BaseModel):
     weakness_report: WeaknessReportResponse
 
 
+class AttendanceSubjectSummary(BaseModel):
+    subject_id: str
+    subject_name: str
+    subject_code: Optional[str] = None
+    classes_attended: int = 0
+    classes_total: int = 0
+    percentage: float = 0.0
+    target_percent: float = 75.0
+    status: str = "no_data"
+
+
+class AttendanceSummary(BaseModel):
+    overall_percentage: Optional[float] = None
+    total_attended: int = 0
+    total_classes: int = 0
+    low_attendance_count: int = 0
+    subjects: List[AttendanceSubjectSummary] = []
+
+
+class DashboardStudentProfile(BaseModel):
+    full_name: str = "Student"
+    email: str = ""
+    major: Optional[str] = None
+    semester: Optional[str] = None
+    academic_year: Optional[str] = None
+    institution: Optional[str] = None
+
+
 class DashboardResponse(BaseModel):
     total_subjects: int
     total_topics: int
@@ -97,3 +126,7 @@ class DashboardResponse(BaseModel):
     recent_quizzes: List[QuizTrendPoint]
     weekly_activity: List[WeeklyActivityPoint]
     recent_activity: List[Dict[str, str]]
+    student_profile: Optional[DashboardStudentProfile] = None
+    attendance_summary: Optional[AttendanceSummary] = None
+    resource_counts: Dict[str, int] = {}
+    materials_count: int = 0
