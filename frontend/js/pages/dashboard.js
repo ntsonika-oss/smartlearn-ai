@@ -178,6 +178,9 @@ async function loadDashboard() {
             </div>
           </div>
           <div class="flex gap-2 flex-wrap">
+            <a href="./syllabus-planner.html" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3);font-weight:600;">
+              <i data-lucide="calendar-check-2" style="width:14px;height:14px"></i> AI Syllabus Planner
+            </a>
             <button type="button" class="btn btn-secondary btn-sm" id="load-vtu-btn" style="background:#ffffff;color:#1e3a8a;border:none;font-weight:600;">
               <i data-lucide="download-cloud" style="width:14px;height:14px"></i> Load VTU ECE 5th Sem
             </button>

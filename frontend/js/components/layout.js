@@ -11,6 +11,7 @@ const NAV_SECTIONS = [
       { id: "learning", label: "My Learning", href: "./learning.html", icon: "book-open" },
       { id: "memory-map", label: "Knowledge Memory Map", href: "./memory-map.html", icon: "brain-circuit" },
       { id: "revision", label: "Revision Planner", href: "./revision.html", icon: "calendar-clock" },
+      { id: "syllabus-planner", label: "AI Syllabus Planner", href: "./syllabus-planner.html", icon: "calendar-check-2" },
       { id: "quizzes", label: "AI Quiz Generator", href: "./quizzes.html", icon: "clipboard-check" },
     ],
   },

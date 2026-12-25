@@ -15,6 +15,7 @@ from app.api.routes import (
     revision,
     study_sessions,
     subjects,
+    syllabus_planner,
     topics,
     tutor,
 )
@@ -121,3 +122,4 @@ app.include_router(tutor.router, prefix=prefix)
 app.include_router(materials.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
 app.include_router(academic.router, prefix=prefix)
+app.include_router(syllabus_planner.router, prefix=prefix)
