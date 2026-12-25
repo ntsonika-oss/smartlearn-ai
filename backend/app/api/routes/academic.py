@@ -3,7 +3,14 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from pydantic import BaseModel, Field
+
 from app.core.security import AuthenticatedUser, get_current_user, get_db
+from app.data.vtu_ece_5th_catalog import (
+    VTU_ECE_5TH_SUBJECTS,
+    VTU_SCHEME_LABEL,
+    VTU_SCHEME_NOTE,
+)
 from app.schemas.academic import (
     AcademicResourceCreate,
     AcademicResourceResponse,
@@ -210,3 +217,94 @@ def delete_resource(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found.")
     user_subcollection(db, current_user.uid, "academic_resources").document(resource_id).delete()
     return None
+
+
+class VtuSeedRequest(BaseModel):
+    codes: Optional[List[str]] = Field(default=None)
+
+
+@router.get("/vtu-ece-5-catalog")
+def get_vtu_ece_5_catalog():
+    return {
+        "university": "Visvesvaraya Technological University (VTU)",
+        "department": "Electronics and Communication Engineering (ECE)",
+        "semester": "5th Semester",
+        "scheme": VTU_SCHEME_LABEL,
+        "note": VTU_SCHEME_NOTE,
+        "subjects": VTU_ECE_5TH_SUBJECTS,
+    }
+
+
+@router.post("/vtu-ece-5-seed")
+def seed_vtu_ece_5_subjects(
+    payload: VtuSeedRequest = VtuSeedRequest(),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """Idempotently add selected verified VTU 2022 ECE 5th Sem subjects and modules."""
+    existing_subjects = list_docs(db, current_user.uid, "subjects")
+    existing_codes = {(s.get("code") or "").strip().upper() for s in existing_subjects}
+    existing_names = {(s.get("name") or "").strip().lower() for s in existing_subjects}
+
+    selected_codes = (
+        {c.strip().upper() for c in payload.codes if c and c.strip()}
+        if payload.codes
+        else {s["code"] for s in VTU_ECE_5TH_SUBJECTS if s.get("core")}
+    )
+
+    now = datetime.now(timezone.utc)
+    subj_col = user_subcollection(db, current_user.uid, "subjects")
+    topic_col = user_subcollection(db, current_user.uid, "topics")
+
+    created_subjects: List[str] = []
+    skipped_subjects: List[str] = []
+    created_topics = 0
+
+    for item in VTU_ECE_5TH_SUBJECTS:
+        code = item["code"].upper()
+        if code not in selected_codes:
+            continue
+        if code in existing_codes or item["name"].strip().lower() in existing_names:
+            skipped_subjects.append(code)
+            continue
+
+        chapters = [m["unit"] for m in item.get("modules", [])]
+        subj_ref = subj_col.document()
+        subj_ref.set(
+            {
+                "name": item["name"],
+                "code": item["code"],
+                "description": item["description"],
+                "color": item["color"],
+                "target_hours": float(item.get("credits", 3) * 10),
+                "chapters": chapters,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+        created_subjects.append(code)
+
+        for mod in item.get("modules", []):
+            topic_col.document().set(
+                {
+                    "subject_id": subj_ref.id,
+                    "chapter": mod["unit"],
+                    "title": mod["title"],
+                    "description": f"{VTU_SCHEME_LABEL} — {item['code']} {mod['unit']}",
+                    "difficulty": "medium",
+                    "status": "not_started",
+                    "estimated_minutes": 60,
+                    "total_study_minutes": 0,
+                    "revision_count": 0,
+                    "created_at": now,
+                    "updated_at": now,
+                }
+            )
+            created_topics += 1
+
+    return {
+        "scheme": VTU_SCHEME_LABEL,
+        "created_subjects": created_subjects,
+        "skipped_subjects": skipped_subjects,
+        "created_topics": created_topics,
+    }

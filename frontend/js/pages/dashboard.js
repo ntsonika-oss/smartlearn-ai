@@ -67,15 +67,84 @@ function openAttendanceModal(item, onSaved) {
   });
 }
 
+async function openVtuSeedModal(onSaved) {
+  let catalog;
+  try {
+    catalog = await api.get("/academic/vtu-ece-5-catalog");
+  } catch (err) {
+    showToast(err.message, "error");
+    return;
+  }
+
+  openModal({
+    title: "Add VTU 2022 Scheme — ECE 5th Sem Subjects",
+    bodyHtml: `
+      <div class="alert alert-warning mb-3" style="font-size:0.8rem;">
+        ${escapeHtml(catalog.note || "Verified for VTU 2022 Scheme (CBCS).")}
+      </div>
+      <form id="vtu-seed-form">
+        <div style="display:flex;flex-direction:column;gap:0.55rem;max-height:320px;overflow-y:auto;padding-right:0.25rem;">
+          ${(catalog.subjects || [])
+            .map(
+              (s) => `
+              <label style="display:flex;align-items:flex-start;gap:0.6rem;padding:0.55rem 0.65rem;border:1px solid var(--border-color);border-radius:8px;cursor:pointer;">
+                <input type="checkbox" class="vtu-code-check" value="${escapeHtml(s.code)}" ${s.core ? "checked" : ""} style="margin-top:0.2rem;" />
+                <div>
+                  <div style="font-weight:600;font-size:0.86rem;">
+                    ${escapeHtml(s.code)} — ${escapeHtml(s.name)}
+                    <span class="badge ${s.core ? "badge-info" : "badge-neutral"}" style="margin-left:0.3rem;">${s.core ? "Core" : escapeHtml(s.category)}</span>
+                  </div>
+                  <div class="text-xs text-muted">${escapeHtml(s.description)} (${s.credits} credits${s.modules?.length ? ` • ${s.modules.length} modules` : ""})</div>
+                </div>
+              </label>
+            `
+            )
+            .join("")}
+        </div>
+        <div class="flex justify-end gap-2 mt-4">
+          <button type="submit" class="btn btn-primary btn-sm" id="vtu-seed-submit">Import Selected Subjects</button>
+        </div>
+      </form>
+    `,
+    onMount: (body, close) => {
+      body.querySelector("#vtu-seed-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const codes = Array.from(body.querySelectorAll(".vtu-code-check:checked")).map((el) => el.value);
+        if (!codes.length) {
+          showToast("Select at least one subject.", "error");
+          return;
+        }
+        const btn = body.querySelector("#vtu-seed-submit");
+        btn.disabled = true;
+        btn.textContent = "Importing...";
+        try {
+          const res = await api.post("/academic/vtu-ece-5-seed", { codes });
+          showToast(
+            `Added ${res.created_subjects.length} subject(s) & ${res.created_topics} module topic(s).${res.skipped_subjects.length ? ` (${res.skipped_subjects.length} already existed)` : ""}`,
+            "success"
+          );
+          close();
+          await onSaved();
+        } catch (err) {
+          showToast(err.message, "error");
+          btn.disabled = false;
+          btn.textContent = "Import Selected Subjects";
+        }
+      });
+    },
+  });
+}
+
 async function loadDashboard() {
   const container = document.getElementById("dashboard-content");
-  container.innerHTML = renderLoadingState("Loading your SmartLearn AI dashboard...");
+  container.innerHTML = renderLoadingState("Loading SmartLearn AI – ECE Learning Hub...");
 
   try {
     const data = await api.get("/dashboard");
     const profile = data.student_profile || {};
     const dept = profile.major || "Electronics and Communication Engineering (ECE)";
     const sem = profile.semester || "5th Semester";
+    const university = profile.institution || "Visvesvaraya Technological University (VTU)";
     const academicYear = profile.academic_year || computeFallbackAcademicYear();
     const studentName = profile.full_name || "Student";
 
@@ -93,39 +162,44 @@ async function loadDashboard() {
     const assignCount = counts.assignment ?? 0;
 
     const welcomeBannerHtml = `
-      <section class="card mb-4" style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;border:none;">
+      <section class="card mb-4" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);color:#fff;border:none;">
         <div class="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div class="text-xs" style="opacity:0.85;letter-spacing:0.04em;text-transform:uppercase;font-weight:600;">
-              ${escapeHtml(dept)} • ${escapeHtml(sem)} • Academic Year ${escapeHtml(academicYear)}
+            <div class="text-xs" style="opacity:0.9;letter-spacing:0.04em;text-transform:uppercase;font-weight:600;">
+              SmartLearn AI – ECE Learning Hub • ${escapeHtml(university)}
             </div>
-            <h2 style="color:#fff;font-size:1.35rem;margin-top:0.35rem;">Welcome back, ${escapeHtml(studentName)}</h2>
-            <p class="text-sm mt-1" style="color:rgba(255,255,255,0.82);">
-              ${escapeHtml(profile.institution || "Manage subjects, study materials, PYQs, quizzes, attendance, and AI revision in one workspace.")}
+            <h2 style="color:#fff;font-size:1.38rem;margin-top:0.35rem;">Welcome back, ${escapeHtml(studentName)}</h2>
+            <p class="text-sm mt-1" style="color:rgba(255,255,255,0.88);">
+              ${escapeHtml(dept)} • ${escapeHtml(sem)} • Academic Year ${escapeHtml(academicYear)}
             </p>
+            <div class="flex gap-2 flex-wrap mt-2">
+              <span class="badge" style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.28);">VTU 2022 Scheme (CBCS)</span>
+              <span class="badge" style="background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.92);">Confirm if batch is 2021 / 2018 scheme</span>
+            </div>
           </div>
           <div class="flex gap-2 flex-wrap">
-            <a href="./learning.html" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.28);">Add / Manage Subjects</a>
-            <a href="./settings.html" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.08);color:#fff;border-color:rgba(255,255,255,0.2);">Edit Profile</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="load-vtu-btn" style="background:#ffffff;color:#1e3a8a;border:none;font-weight:600;">
+              <i data-lucide="download-cloud" style="width:14px;height:14px"></i> Load VTU ECE 5th Sem
+            </button>
+            <a href="./settings.html" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);">Edit Profile</a>
           </div>
         </div>
       </section>
     `;
 
-    const quickWorkspaceHtml = `
+    const aiAssistantPanelHtml = `
       <section class="card mb-4">
         <div class="card-header">
-          <h2>Quick Study Workspace</h2>
-          <span class="text-xs text-muted">Jump straight into any SmartLearn AI module</span>
+          <h2>AI Study Assistant — VTU ECE Exam &amp; Backlog Modes</h2>
+          <a href="./tutor.html" class="btn btn-primary btn-sm">Open AI Tutor</a>
         </div>
         <div class="flex gap-2 flex-wrap">
-          <a href="./learning.html" class="btn btn-secondary btn-sm"><i data-lucide="book-open" style="width:14px;height:14px"></i> Subjects &amp; Study Sessions</a>
-          <a href="./materials.html" class="btn btn-secondary btn-sm"><i data-lucide="file-text" style="width:14px;height:14px"></i> Notes, PYQs &amp; Resources</a>
-          <a href="./quizzes.html" class="btn btn-secondary btn-sm"><i data-lucide="clipboard-check" style="width:14px;height:14px"></i> Quizzes &amp; Mock Tests</a>
-          <a href="./tutor.html" class="btn btn-secondary btn-sm"><i data-lucide="bot" style="width:14px;height:14px"></i> AI Tutor for ECE</a>
-          <a href="./revision.html" class="btn btn-secondary btn-sm"><i data-lucide="calendar-clock" style="width:14px;height:14px"></i> Revision Planner</a>
-          <a href="./memory-map.html" class="btn btn-secondary btn-sm"><i data-lucide="brain-circuit" style="width:14px;height:14px"></i> Memory Map</a>
-          <a href="./analytics.html" class="btn btn-secondary btn-sm"><i data-lucide="bar-chart-3" style="width:14px;height:14px"></i> Analytics</a>
+          <a href="./tutor.html?preset=explain" class="btn btn-secondary btn-sm">Explain in Simple English</a>
+          <a href="./tutor.html?preset=exam" class="btn btn-secondary btn-sm">Exam-Oriented Answer (10M)</a>
+          <a href="./tutor.html?preset=numerical" class="btn btn-secondary btn-sm">Solve Numerical Step-by-Step</a>
+          <a href="./tutor.html?preset=important" class="btn btn-secondary btn-sm">Generate Important Questions</a>
+          <a href="./tutor.html?preset=backlog" class="btn btn-secondary btn-sm">Backlog Quick Preparation</a>
+          <a href="./tutor.html?preset=notes" class="btn btn-secondary btn-sm">Short Revision Notes</a>
         </div>
       </section>
     `;
@@ -133,7 +207,7 @@ async function loadDashboard() {
     const resourcesHubHtml = `
       <section class="card mb-4">
         <div class="card-header">
-          <h2>Subject-Wise Study Resources</h2>
+          <h2>Study Materials, PYQs &amp; Important Questions</h2>
           <a href="./materials.html#resources-section" class="btn btn-primary btn-sm">Add / Open Resources</a>
         </div>
         <div class="grid-kpi">
@@ -148,15 +222,34 @@ async function loadDashboard() {
             <div class="kpi-sub">Previous year papers</div>
           </a>
           <a href="./materials.html?category=important_questions#resources-section" class="kpi-card" style="text-decoration:none;color:inherit;">
-            <div class="kpi-label">Important Questions <i data-lucide="star" style="width:15px;height:15px;color:var(--amber-600,#d97706)"></i></div>
+            <div class="kpi-label">Important Questions <i data-lucide="star" style="width:15px;height:15px;color:#d97706"></i></div>
             <div class="kpi-value">${impCount}</div>
             <div class="kpi-sub">Exam-priority bank</div>
           </a>
           <a href="./materials.html?category=assignment#resources-section" class="kpi-card" style="text-decoration:none;color:inherit;">
             <div class="kpi-label">Assignments <i data-lucide="check-square" style="width:15px;height:15px;color:var(--violet-600)"></i></div>
             <div class="kpi-value">${assignCount}</div>
-            <div class="kpi-sub">Coursework &amp; submissions</div>
+            <div class="kpi-sub">Coursework &amp; labs</div>
           </a>
+        </div>
+      </section>
+    `;
+
+    const examReminderHtml = `
+      <section class="card mb-4">
+        <div class="card-header">
+          <h2>Upcoming Examination &amp; Revision Reminders</h2>
+          <a href="./revision.html" class="text-xs">Open Revision Planner</a>
+        </div>
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div class="text-sm">
+            <strong>${data.upcoming_revision_count}</strong> revision task(s) due this week •
+            <strong>${data.high_risk_count}</strong> high-risk topic(s) need priority review before exams.
+          </div>
+          <div class="flex gap-2">
+            <a href="./revision.html" class="btn btn-secondary btn-sm">Review Plan</a>
+            <a href="./quizzes.html" class="btn btn-primary btn-sm">Practice MCQs</a>
+          </div>
         </div>
       </section>
     `;
@@ -164,46 +257,62 @@ async function loadDashboard() {
     if (data.total_subjects === 0 && data.total_topics === 0) {
       container.innerHTML = `
         ${welcomeBannerHtml}
+        ${aiAssistantPanelHtml}
         ${resourcesHubHtml}
-        ${quickWorkspaceHtml}
+        ${examReminderHtml}
         <section class="card" style="text-align:center;padding:2.5rem 1.5rem;">
-          <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:var(--blue-50,#eff6ff);color:var(--blue-600);margin-bottom:0.75rem;">
-            <i data-lucide="book-open" style="width:24px;height:24px"></i>
+          <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:#eff6ff;color:#1d4ed8;margin-bottom:0.75rem;">
+            <i data-lucide="cpu" style="width:24px;height:24px"></i>
           </div>
-          <h2>Add Your Official ECE 5th Semester Subjects</h2>
-          <p class="text-muted text-sm mt-2 mb-4" style="max-width:560px;margin-left:auto;margin-right:auto;">
-            No subject names or course codes have been hardcoded yet so your dashboard stays accurate to your university syllabus. Add your official subjects in My Learning to unlock subject-wise notes, PYQs, important questions, attendance tracking, quizzes, and AI revision.
+          <h2>Load Your Official VTU ECE 5th Semester Subjects</h2>
+          <p class="text-muted text-sm mt-2 mb-4" style="max-width:590px;margin-left:auto;margin-right:auto;">
+            Click below to import verified <strong>VTU 2022 Scheme (CBCS)</strong> core ECE subjects —
+            <strong>BEC502</strong> (DSP), <strong>BEC503</strong> (Digital Communication),
+            <strong>BECL504</strong> (DC Lab), and <strong>BEC501</strong> (TIME) — plus optional Professional Elective-I courses
+            (<strong>BEC515A–D</strong>), <strong>BRMK557</strong>, and <strong>BESK508</strong>.
           </p>
-          <a href="./learning.html" class="btn btn-primary">Add Your First Subject</a>
+          <div class="flex justify-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-primary" id="empty-seed-vtu-btn">Import VTU ECE 5th Sem Core Subjects</button>
+            <a href="./learning.html" class="btn btn-secondary">Add Custom Subject</a>
+          </div>
         </section>
       `;
       renderIcons();
+      document.getElementById("load-vtu-btn")?.addEventListener("click", () => openVtuSeedModal(loadDashboard));
+      document.getElementById("empty-seed-vtu-btn")?.addEventListener("click", () => openVtuSeedModal(loadDashboard));
       return;
     }
 
     const subjectsHubHtml = `
       <section class="card mb-4">
         <div class="card-header">
-          <h2>${escapeHtml(sem)} Subjects (${data.total_subjects})</h2>
-          <a href="./learning.html" class="text-xs">Manage Subjects &amp; Topics</a>
+          <div>
+            <h2>VTU ECE 5th Semester Subjects (${data.total_subjects})</h2>
+            <span class="text-xs text-muted">Core theory, labs, PYQs, MCQs, and subject-wise AI assistant</span>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" id="add-more-vtu-btn">+ VTU Catalog</button>
+            <a href="./learning.html" class="btn btn-secondary btn-sm">Manage Subjects</a>
+          </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0.85rem;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:0.85rem;">
           ${data.subject_performance
             .map((s) => {
               const pct = s.topics_total > 0 ? Math.round((s.topics_completed / s.topics_total) * 100) : 0;
+              const tutorUrl = `./tutor.html?subject=${encodeURIComponent(s.subject_name)}&code=${encodeURIComponent(s.subject_code || "")}`;
               return `
-                <div class="card" style="padding:1rem;border-top:3px solid ${escapeHtml(s.color || "#1e3a8a")};">
+                <div class="card" style="padding:1rem;border-top:3px solid ${escapeHtml(s.color || "#1d4ed8")};">
                   <div class="flex items-center justify-between gap-2">
-                    <div style="font-weight:600;font-size:0.95rem;">${escapeHtml(s.subject_name)}</div>
+                    <div style="font-weight:600;font-size:0.94rem;">${escapeHtml(s.subject_name)}</div>
                     ${s.subject_code ? `<span class="badge badge-info">${escapeHtml(s.subject_code)}</span>` : ""}
                   </div>
-                  <div class="text-xs text-muted mt-1">${s.topics_completed}/${s.topics_total} topics • ${formatMinutes(s.study_minutes)}</div>
+                  <div class="text-xs text-muted mt-1">${s.topics_completed}/${s.topics_total} units completed • ${formatMinutes(s.study_minutes)}</div>
                   <div class="progress-track mt-2"><div class="progress-fill" style="width:${pct}%"></div></div>
                   <div class="flex gap-2 flex-wrap mt-3">
-                    <a href="./learning.html" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">Topics</a>
+                    <a href="./learning.html" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">Units</a>
                     <a href="./materials.html?subject_id=${encodeURIComponent(s.subject_id)}#resources-section" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">Notes / PYQ</a>
-                    <a href="./quizzes.html" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">Quiz</a>
-                    <a href="./tutor.html" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">AI Tutor</a>
+                    <a href="./quizzes.html" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">MCQs</a>
+                    <a href="${tutorUrl}" class="btn btn-primary btn-sm" style="padding:0.25rem 0.55rem;font-size:0.74rem;">AI Tutor</a>
                   </div>
                 </div>
               `;
@@ -216,7 +325,7 @@ async function loadDashboard() {
     const attendanceSectionHtml = `
       <section class="card mb-4">
         <div class="card-header">
-          <h2>Attendance &amp; Academic Performance</h2>
+          <h2>Attendance Summary</h2>
           <span class="text-xs text-muted">${att.overall_percentage !== null ? `Overall: ${att.overall_percentage}% (${att.total_attended}/${att.total_classes})` : "No attendance logged yet"}</span>
         </div>
         <div class="table-wrap">
@@ -272,37 +381,38 @@ async function loadDashboard() {
 
       <section class="grid-kpi mb-4">
         <div class="kpi-card">
-          <div class="kpi-label">Overall Progress <i data-lucide="check-circle-2" style="width:15px;height:15px;color:var(--blue-600)"></i></div>
+          <div class="kpi-label">Study Progress <i data-lucide="check-circle-2" style="width:15px;height:15px;color:var(--blue-600)"></i></div>
           <div class="kpi-value">${data.overall_progress_percent}%</div>
           <div class="progress-track mt-1"><div class="progress-fill" style="width:${data.overall_progress_percent}%"></div></div>
-          <div class="kpi-sub">${data.completed_topics} of ${data.total_topics} topics completed (${data.total_subjects} subjects)</div>
+          <div class="kpi-sub">${data.completed_topics} of ${data.total_topics} units completed</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Avg Quiz Accuracy <i data-lucide="award" style="width:15px;height:15px;color:var(--violet-600)"></i></div>
+          <div class="kpi-label">Avg MCQ Accuracy <i data-lucide="award" style="width:15px;height:15px;color:var(--violet-600)"></i></div>
           <div class="kpi-value">${data.average_quiz_score !== null ? `${data.average_quiz_score}%` : "—"}</div>
-          <div class="kpi-sub">${data.average_quiz_score !== null ? "Across recorded quiz attempts" : "Complete a quiz to track accuracy"}</div>
+          <div class="kpi-sub">${data.average_quiz_score !== null ? "Across quiz attempts" : "Take a quiz to track"}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Overall Attendance <i data-lucide="calendar-check" style="width:15px;height:15px;color:${att.low_attendance_count > 0 ? "var(--red-600)" : "var(--green-600,#16a34a)"}"></i></div>
+          <div class="kpi-label">Attendance <i data-lucide="calendar-check" style="width:15px;height:15px;color:${att.low_attendance_count > 0 ? "var(--red-600)" : "#16a34a"}"></i></div>
           <div class="kpi-value">${att.overall_percentage !== null ? `${att.overall_percentage}%` : "—"}</div>
-          <div class="kpi-sub">${att.total_classes > 0 ? `${att.total_attended}/${att.total_classes} classes • ${att.low_attendance_count} below target` : "Update attendance below"}</div>
+          <div class="kpi-sub">${att.total_classes > 0 ? `${att.total_attended}/${att.total_classes} classes` : "Click Update below"}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">High-Risk Topics <i data-lucide="alert-triangle" style="width:15px;height:15px;color:var(--red-600)"></i></div>
           <div class="kpi-value">${data.high_risk_count}</div>
-          <div class="kpi-sub">${data.average_retention_score !== null ? `Avg est. retention: ${data.average_retention_score}%` : "No retention data yet"}</div>
+          <div class="kpi-sub">${data.average_retention_score !== null ? `Avg retention: ${data.average_retention_score}%` : "No retention data yet"}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">7-Day Study Time <i data-lucide="clock" style="width:15px;height:15px;color:var(--navy-700)"></i></div>
           <div class="kpi-value">${formatMinutes(data.total_study_minutes_7d)}</div>
-          <div class="kpi-sub">${data.upcoming_revision_count} revision task(s) due this week</div>
+          <div class="kpi-sub">${data.upcoming_revision_count} revision task(s) due</div>
         </div>
       </section>
 
       ${subjectsHubHtml}
+      ${aiAssistantPanelHtml}
+      ${examReminderHtml}
       ${resourcesHubHtml}
       ${attendanceSectionHtml}
-      ${quickWorkspaceHtml}
 
       <section class="grid-2 mb-4">
         <div class="card">
@@ -361,7 +471,7 @@ async function loadDashboard() {
 
         <div class="card">
           <div class="card-header">
-            <h2>Recent Learning Activity</h2>
+            <h2>Recent Study Activity</h2>
             <a href="./revision.html" class="text-xs">Revision Plan</a>
           </div>
           ${
@@ -389,6 +499,9 @@ async function loadDashboard() {
 
     renderIcons();
 
+    document.getElementById("load-vtu-btn")?.addEventListener("click", () => openVtuSeedModal(loadDashboard));
+    document.getElementById("add-more-vtu-btn")?.addEventListener("click", () => openVtuSeedModal(loadDashboard));
+
     container.querySelectorAll(".edit-att-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const sid = btn.getAttribute("data-subject-id");
@@ -405,7 +518,7 @@ async function loadDashboard() {
           {
             label: "Study Minutes",
             data: data.weekly_activity.map((d) => d.study_minutes),
-            backgroundColor: "#1e3a8a",
+            backgroundColor: "#1d4ed8",
             borderRadius: 5,
           },
           {
@@ -455,7 +568,7 @@ async function loadDashboard() {
 }
 
 (async () => {
-  const shell = await initAppShell({ activePage: "dashboard", pageTitle: "Dashboard" });
+  const shell = await initAppShell({ activePage: "dashboard", pageTitle: "SmartLearn AI – ECE Learning Hub" });
   if (!shell) return;
   await loadDashboard();
 })();

@@ -72,7 +72,7 @@ export async function initAppShell({ activePage, pageTitle }) {
       <div class="sidebar-brand">
         <a href="./dashboard.html" class="brand-mark" style="text-decoration:none">
           <span class="brand-icon"><i data-lucide="graduation-cap" style="width:18px;height:18px"></i></span>
-          <span class="brand-text">SmartLearn AI</span>
+          <span class="brand-text">ECE Learning Hub</span>
         </a>
         <button type="button" class="sidebar-toggle-btn" id="sidebar-collapse-btn" title="Toggle sidebar">
           <i data-lucide="panel-left-close" style="width:18px;height:18px"></i>

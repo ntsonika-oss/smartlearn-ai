@@ -95,3 +95,32 @@ def test_academic_attendance_resources_and_dashboard_profile(fake_db):
         assert client.delete(f"/api/v1/academic/resources/{rid}").status_code == 204
     finally:
         app.dependency_overrides.clear()
+
+
+def test_vtu_ece_5th_catalog_and_idempotent_seed(fake_db):
+    current = {"user": AuthenticatedUser(uid="vtu_student_1", email="vtu1@example.com", name="VTU Student")}
+    app.dependency_overrides[get_db] = lambda: fake_db
+    app.dependency_overrides[get_current_user] = lambda: current["user"]
+
+    try:
+        client = TestClient(app)
+
+        cat = client.get("/api/v1/academic/vtu-ece-5-catalog")
+        assert cat.status_code == 200
+        cat_data = cat.json()
+        assert cat_data["scheme"] == "VTU 2022 Scheme (CBCS)"
+        codes = {s["code"] for s in cat_data["subjects"]}
+        assert {"BEC501", "BEC502", "BEC503", "BECL504"}.issubset(codes)
+
+        seed1 = client.post("/api/v1/academic/vtu-ece-5-seed", json={})
+        assert seed1.status_code == 200
+        assert set(seed1.json()["created_subjects"]) == {"BEC502", "BEC503", "BECL504", "BEC501"}
+        assert seed1.json()["created_topics"] == 18
+
+        # Running seed a second time must be idempotent (no duplicates)
+        seed2 = client.post("/api/v1/academic/vtu-ece-5-seed", json={})
+        assert seed2.status_code == 200
+        assert seed2.json()["created_subjects"] == []
+        assert len(seed2.json()["skipped_subjects"]) == 4
+    finally:
+        app.dependency_overrides.clear()

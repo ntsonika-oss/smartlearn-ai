@@ -14,6 +14,47 @@ async function initTutor() {
   const params = new URLSearchParams(window.location.search);
   const preTopic = params.get("topic_id") || "";
   const preMaterial = params.get("material_id") || "";
+  const preSubject = params.get("subject") || "VTU ECE 5th Semester";
+  const preCode = params.get("code") || "";
+  const prePreset = params.get("preset") || "";
+  const subjectLabel = preCode ? `${preCode} (${preSubject})` : preSubject;
+
+  const quickPrompts = [
+    { key: "explain", label: "Explain Simply", mode: "explain", text: `Explain a key concept from ${subjectLabel} in simple English with an example.` },
+    { key: "exam", label: "Exam Answer (10M)", mode: "explain", text: `Write a VTU exam-oriented 10-mark structured answer for an important topic in ${subjectLabel}.` },
+    { key: "numerical", label: "Solve Numerical", mode: "practice", text: `Show one important university-exam numerical problem from ${subjectLabel} with step-by-step solution.` },
+    { key: "important", label: "Important Qs", mode: "practice", text: `List 5 high-priority VTU exam questions for ${subjectLabel} grouped by difficulty.` },
+    { key: "backlog", label: "Backlog Prep", mode: "study_plan", text: `Give a focused backlog-clearing study plan for ${subjectLabel} prioritizing high-scoring topics.` },
+    { key: "notes", label: "Short Revision Notes", mode: "summary", text: `Give concise bullet-point revision notes and key formulas for ${subjectLabel}.` },
+  ];
+
+  const chipsEl = document.getElementById("ece-quick-prompts");
+  if (chipsEl) {
+    chipsEl.innerHTML = quickPrompts
+      .map((p) => `<button type="button" class="btn btn-secondary btn-sm ece-chip-btn" data-mode="${p.mode}" data-text="${escapeHtml(p.text)}" style="font-size:0.75rem;padding:0.25rem 0.6rem;">${escapeHtml(p.label)}</button>`)
+      .join("");
+    chipsEl.querySelectorAll(".ece-chip-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const modeEl = document.getElementById("tutor-mode");
+        const inputEl = document.getElementById("tutor-input");
+        if (modeEl) modeEl.value = btn.dataset.mode;
+        if (inputEl) {
+          inputEl.value = btn.dataset.text;
+          inputEl.focus();
+        }
+      });
+    });
+  }
+
+  if (prePreset) {
+    const match = quickPrompts.find((p) => p.key === prePreset);
+    if (match) {
+      const modeEl = document.getElementById("tutor-mode");
+      const inputEl = document.getElementById("tutor-input");
+      if (modeEl) modeEl.value = match.mode;
+      if (inputEl) inputEl.value = match.text;
+    }
+  }
 
   try {
     const [topics, materials, convs] = await Promise.all([
